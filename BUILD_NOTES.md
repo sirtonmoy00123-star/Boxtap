@@ -46,7 +46,11 @@ npx tsx tools/config.ts sign          # writes public/config/v1.json
 | 3 Seller Pro extras: cost/profit, reports, orders, variants | Built ahead of the pilot at the owner's request (2026-11-26), including Excel export (Items, Sales, Orders sheets) | reports/orders/variants/xlsx tests; Pro E2E on a preview build |
 | Removalist Phase 1 (foundation): schema v6, `can()` per type, teal, onboarding, Jobs tab, job Bin/archive | Done on branch `feature/removalist-mode` (not merged, not pushed) | v6 migration and trigger tests, jobs/licensing tests, `e2e/removalist.spec.ts` incl. axe |
 | Removalist Phase 2 (boxes and furniture pieces in a job, job rooms, quick add, job labels) | Done on branch `feature/removalist-mode` (not merged, not pushed) | `pieces.test.ts`, `jobLabels.test.ts` (fit on both sheets), `e2e/removalist.spec.ts` |
-| Removalist Phases 3-7 (load check, condition and sign-off, volume, PDFs/crew mode, finish) | Not started | `docs/removalist-plan.md` §10 |
+| Removalist Phase 3 (load and unload check: continuous scan, counter, wrong-job warning, manual tick, missing reasons, status) | Done on branch `feature/removalist-mode` (pushed; not merged) | `events.test.ts`, `continuous.test.ts`, `e2e/loadcheck.spec.ts` (scan-hook build + fake-camera speed test) |
+| Removalist Phase 4 (condition reports, in-app camera, captions, hashes, signature pad, sign-off, locks, amendments, refused signature, delivery comparison, auto-close) | Done on branch `feature/removalist-mode` (pushed; not merged) | `condition.test.ts`, caption test, `e2e/condition.spec.ts` |
+| Removalist Phase 5 (volume estimate: counted boxes and furniture, lines, buffer, suggested truck, m³ / ft³, volume list editor) | Done on branch `feature/removalist-mode` (pushed; not merged) | `volumeMath.test.ts`, `volume.test.ts`, `e2e/volume.spec.ts` |
+| Removalist Phases 6-7 (PDFs/sharing/crew mode/job CSV/logo screen, finish) | Not started | `docs/removalist-plan.md` §10 |
+| Deploy of Removalist Phases 1-2 | **Live since 2026-11-27**: the owner pushed main (merge 57fbc71); Workers Builds production build 3d46df30 succeeded (version c88f904b). Removalist Phases 1–2 live; Phases 3–7 pending (Phase 3 is on the feature branch only). | Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP header, no console or CSP errors, Home / Seller / Removalist cards, the served JS is the new build |
 | 1.8 Offline, update prompt, launch | Update prompt and precache done; offline E2E and launch not yet | |
 
 ## Rulings made during the build (deviations from the docs, with cost if wrong)
@@ -166,7 +170,7 @@ Rulings (cost if wrong):
 29. **Move date** is stored as local date and time without a zone ("2026-12-03T08:30"). "Today" uses the phone's local date.
 30. **Job filters:** no chip selected = all open jobs; Upcoming = Booked; Today = moving today and not Closed; In progress = Packing, Loaded or Delivered; Closed = Closed or archived. Archived and Closed jobs don't count toward the free limit. Status can be set to any value by hand, after a confirm.
 31. **Removalist Settings** hides Print labels (job labels come in Phase 2) and the list-name field (the business name is edited in Business details, which renames the list too).
-32. **Truck capacity** is always typed and stored in m³, also when the unit is ft³. On-screen ft³ comes with Volume (Phase 5).
+32. **Truck capacity** is stored in m³. Since Phase 5 it is shown and typed in the business's unit (m³ or ft³), in Settings and in onboarding.
 33. **Removalist CSV export** uses the Home CSV for now. The job CSV comes in Phase 6.
 34. **Piece photo limit** (owner: decide later) is the config value `removalist_photos_per_piece`, with a placeholder of 3 Free / 10 Pro.
 
@@ -219,6 +223,148 @@ Tests (2026-11-27):
 
 - Before (Phase 1 end): 290 unit tests, 103 browser passed, 20 skipped.
 - After: `npm run check` passed, 310 unit tests (+20: pieces, job rooms, quick add all-or-none, label data and "of N", label fit on both sheets with long and Bangla text, logo only on L7165), lint 0 errors / the same 9 warnings. E2E chromium + webkit + mobile-chrome: 114 passed, 21 skipped, 0 failed (the extra skip is the new job-box link test on Windows WebKit, which has no lasting storage; earlier runs showed two timing faults in the tests, now fixed by waiting for the screen to change). New: quick add + single box + 2 furniture pieces → labels PDF downloads, then the stale warning; a Bangla box name prints as a drawn picture on L7165; a job box link opens in job context; axe on the pieces section, a job box and the labels screen. All existing Home and Seller tests pass unchanged.
+
+## Removalist mode, Phase 3 (2026-11-27)
+
+The owner said "you start next part" (Phase 3, load and unload check). Branch `feature/removalist-mode`.
+
+Built:
+
+- **Rules in the database layer** (`src/core/repo/removalist/events.ts`). Every scan or tick is an append-only `job_events` row, and the counters and the missing list are worked out from those rows, so a reload loses nothing and works offline.
+  - **Loading** expects every live box and piece of the job. **Unloading** expects what was loaded (scanned or ticked).
+  - **What a scan can be:**
+    - a counted box
+    - "Already loaded" (not counted twice)
+    - a box of another job: the warning "This is Box 4 of J-0039, Khan", recorded as `wrong_job_scan`
+    - a box from a Home or Seller list (or a loose box) on this phone: "Not part of this job"
+    - another user's label or a spare label: "This box isn't in your BoxTap."
+    - a non-BoxTap QR code: refused, as before.
+  - **Manual tick** (`manual_loaded` / `manual_unloaded`) for damaged labels, shown with a hand icon.
+  - **Finish**: every missing piece needs a reason (Left behind on purpose · Customer is taking it · Not found · Other, which needs a note), recorded as `missing_ack`. Then load → Loaded and unload → Delivered.
+- **Continuous scan** (`src/core/scan/continuous.ts`, reusing `startScanner` with new interval and repeat options):
+  - scans are handled one at a time, and the same code held in view is ignored for 1.5 s
+  - a Web Audio beep (high = counted, soft = already, three low tones = warning), vibration on Android only
+  - the Wake Lock keeps the screen on where supported, and the screen says "Keep this screen on while loading"
+- **Screens**:
+  - The load or unload check opens from the job screen (new "Load and unload check" rows with progress) or from the round Scan button, which now asks "Scan for which job?" with Loading / Unloading, plus "Just find a box".
+  - Big counter "32 of 45 loaded", and the outcome message (warnings are `role=alert` on a red band).
+  - The box list with Tick buttons. Without a camera the screen still works by hand.
+- **Test-only scan hook**: `window.__boxtapScan(text)`, compiled in only with `VITE_E2E_SCAN_HOOK=1` (like the Pro preview build). Checked: the normal build has no hook. Run with: `VITE_E2E_SCAN_HOOK=1 npm run build && SCAN_E2E=1 npx playwright test e2e/loadcheck.spec.ts`.
+
+**Speed** (plan §8). The test uses Chromium's fake camera playing a Y4M video of real QR codes, made at test time from the job's label codes with the `qrcode` package already in the app, so no new package was needed. The time from the camera frame being read to the counter being painted, including the zxing decode and the database write, was **30–31 ms** on this PC (two runs) (desktop Chromium, zxing-wasm, 640×480). Not included: the camera's own delay, and up to 80 ms until the next frame is read. So it is about 0.1 s here, under the 0.5 s target; real phones still need checking (manual tests).
+
+Rulings (cost if wrong):
+
+41. **The same code within 1.5 s is ignored** (a label held in front of the camera). After that a repeat shows "Already loaded". Cost: two boxes with the same label can't exist, so none.
+42. **Unloading a box that was never marked as loaded** counts it and says "It wasn't marked as loaded". It is not refused, because the box is really there.
+43. **Status only moves forward**: finishing a load sets Loaded only from Booked or Packing; finishing an unload sets Delivered from Booked, Packing or Loaded; never past Closed. A check can be opened again after finishing; it keeps its history.
+44. **A wrong-job scan is recorded on the job being checked**, with the other job's box as its location.
+45. **Wake Lock**: the "Keep this screen on…" line is always shown. It is grey when the browser keeps the screen on, and in warning colour when it can't.
+
+**Bangla strings for native review (Phase 3):** `rm.load.*`, `rm.unload.*`, `rm.scan.*`, `rm.check.*`, `rm.reason.*`, `rm.section.checks`, `rm.pick.*`. All were written by Claude.
+
+Tests (2026-11-27):
+
+- Before (Phase 2 end): 311 unit tests, 114 browser passed, 21 skipped.
+- After: `npm run check` passed, 322 unit tests (+11: load/unload rules, scan queue). Lint: 0 errors, the same 9 warnings.
+- E2E chromium + webkit + mobile-chrome on the normal build: 118 passed, 29 skipped, 0 failed (+4 passed: axe on the load check in 3 browsers and the speed test, 30 ms in this run). The 2 load-check flow tests skip there, because they need the scan-hook build.
+- The scan-hook build, `e2e/loadcheck.spec.ts` in the 3 browsers: 10 passed, 2 skipped (the speed test runs only in desktop Chromium). These cover load and unload with the counter, Already loaded, wrong job, not BoxTap, unknown label, manual tick, missing reasons with Other + note, Loaded → Delivered, the Scan-button job picker, the count kept after a reload (not in Windows WebKit, which has no lasting storage), axe on the load check screen, and the fake-camera speed test.
+
+## Removalist mode, Phase 4 (2026-11-27)
+
+The owner said "go" for Phase 4 (condition report). Branch `feature/removalist-mode`.
+
+Built:
+
+- **Condition records** (`src/core/repo/removalist/condition.ts`). Each piece has one record per stage (pickup, delivery) with tags and an optional note.
+  - The tags are OK · Scratched · Dented · Chipped · Torn · Stained · Broken · Already damaged before move · Other, and several can be chosen.
+  - Photos are limited through `can()` to 3 per piece per stage on Free and 10 on Pro.
+- **Condition photos** go through the normal photo pipeline (`src/core/photos/condition.ts`). They are backed up and synced like any photo, but are kept out of the box's own photo strip and its photo limit. Each one:
+  - gets a caption burned in, always in English: "26 Nov 2026 14:32 · J-0042 · Box 7 · Pickup"
+  - stores its SHA-256 (of the stored bytes), `captured_at` (the phone's time) and `source`: `camera` from the in-app camera (`Camera.tsx`, sharing the scanner's `openCamera`), or `library` from Import, shown as "Imported photo — time not verified"
+  - is flagged "Phone clock may have been wrong" when its time is earlier than `time_guard.max_seen_at`
+- **Fast mode**: "Start: first piece not recorded", then "Next piece" goes through the pieces in order, with a "Not recorded yet: …" list.
+- **Sign-off** (`SignOff.tsx`, `SignaturePad.tsx`, a canvas with pointer events and no library):
+  - the summary "45 pieces · 6 with existing damage"
+  - the disclaimer "This record was made on the removalist's phone to document the condition of goods. It is not legal advice." (in Bangla too; no "legally binding" or "court-approved" anywhere)
+  - the customer's typed name, drawn signature and an automatic time, then the crew leader's (prefilled from the job)
+  - one transaction writes both `signoffs` rows and the `stage_locks` row with `report_hash`
+  - "Customer refused to sign" locks the stage with the crew signature only and says so on screen
+- **report_hash** is the SHA-256 (from `@noble/hashes`, already a dependency) of `canonicalJson` over:
+  - the job number, the stage and `customer_refused`
+  - every record, sorted by id: piece, tags, note, times, who, the amendment flag, and photo hashes with time and source
+  - the signer names and times, and the signature image hashes
+
+  `verifyStage` works it out again from what is stored now and compares.
+- **After the lock** only amendments can be added (`is_amendment=1`, a note is required, tags and photos are optional). They are shown with "Amendment after sign-off" in the reader's language. The v6 triggers enforce this in the database.
+- **Delivery against pickup** lists every piece whose condition changed ("Box 1: OK at pickup → Dented at delivery") and every piece missing at delivery: recorded at pickup but not at delivery, or given a missing reason in the unload check.
+- **Delivery sign-off closes the job** (owner's answer). The job screen then shows only "This job has a signed report, so it can only be archived, not deleted." (from Phase 1).
+
+Rulings (cost if wrong):
+
+46. **Schema v7** adds `condition_photos.clock_suspect` (a simple ADD COLUMN, with the pre-migration safety copy). v6 had nowhere to keep the flag, and `time_guard` is device-local and never in backups, so the flag must live on the photo. Cost: the live site (v6) runs one more small migration on its next deploy.
+47. **`time_guard.max_seen_at` is now written**: it is raised, never lowered, on each condition photo and sign-off. Licensing still doesn't read it.
+48. **The caption is drawn on the 1600 px picture** (decoded at that size, then captioned, encoded and hashed). It is not drawn on the full camera resolution first, which would cost a lot of memory on phones. The stored file, its hash and every backup carry the caption.
+49. **Amendments are not in the report hash**: they come after the signature. The hash covers what was signed.
+50. **Tags**: choosing OK clears the damage tags (but keeps "Already damaged before move"); choosing a damage tag clears OK. "With existing damage" counts pieces with any tag other than OK.
+51. **A condition photo can't be deleted before sign-off yet.** Follow-up: a delete for unlocked condition photos.
+52. **The in-app camera is not covered by the browser tests** (they have no camera). Photos are tested through Import; the camera needs the real-phone check.
+53. **Found while testing:** two quick taps on tags could overwrite each other, because the second save used the tags from before the first had finished. Tags are now kept on screen and saved one after another.
+
+**Bangla strings for native review (Phase 4):** `rm.stage.*`, `rm.cond.*`, `rm.tag.*`, `rm.cam.*`, `rm.sign.*`, including the disclaimer `rm.sign.disclaimer`. All were written by Claude.
+
+Tests (2026-11-27):
+
+- Before (Phase 3 end): 322 unit tests, 118 browser passed, 29 skipped.
+- After: `npm run check` passed, 331 unit tests (+9: condition rules, report hash, locks, refusal, comparison, auto-close, limits, clock flag, caption). Lint: 0 errors, the same 9 warnings.
+- E2E chromium + webkit + mobile-chrome: 126 passed, 1 flaky, 29 skipped, 0 failed (+9 new: 3 condition tests x 3 browsers). The flaky one is the existing Home lists PDF download in WebKit, which passed on its allowed retry (ruling 18, unrelated to this change). The new `e2e/condition.spec.ts` covers:
+  - pickup with OK / Scratched + Already damaged / a note / an imported photo, then Next piece and the "Not recorded yet" list
+  - the sign-off with both signatures drawn on the canvas, the disclaimer text, and the stage locking
+  - locked tags, an amendment with its note and its own photo
+  - delivery, with "Box 1: OK at pickup → Dented at delivery" in the comparison
+  - a customer who refused to sign at delivery, the job Closed and archive-only
+  - axe on the condition piece and sign-off screens, and the Bangla screens and disclaimer
+
+## Removalist mode, Phase 5 (2026-11-27)
+
+The owner said "go" for Phase 5 (volume estimate). Branch `feature/removalist-mode`.
+
+Built:
+
+- **The maths** (`src/core/removalist/volumeMath.ts`, pure, with unit tests):
+  - totals, the buffer, m³ ↔ ft³ (1 m³ = 35.3147 ft³)
+  - rounding to 2 places in m³ and 1 place in ft³, without binary noise
+  - parsing typed sizes in the unit, including Bangla digits and a decimal comma
+  - truck choice: the smallest truck that fits, including an exact match; "Bigger than your largest truck"; no trucks
+- **Job Volume** (`/job/:id/volume`, `Volume.tsx`; the job screen shows "Volume estimate" with the total and the truck):
+  - boxes are counted by their box size and furniture by its linked type, with a note not to add these again as lines; furniture with no type is listed as "Not counted"
+  - lines from the volume list (a search box; adding an item again adds one more) and your own lines (name and size), with + / −
+  - the total in the business's unit, and the buffer % (default 10, saved per business)
+  - "Suggested truck: … (size)" = the smallest truck with capacity ≥ total × (1 + buffer); otherwise "Bigger than your largest truck"; with no trucks, only the total and a hint to add trucks
+  - the line "Volume only: BoxTap does not make prices or quotes."
+- **Volume list in Settings**: edit the names (English / Bangla) and the size, add an item, hide an item, move it up or down. The default box size can't be hidden, and hidden items still count for the boxes and lines that use them. "Starter values — adjust to your own experience" is shown.
+- **Unit**: the m³ / ft³ switch was already in Business details. Truck sizes are now shown and typed in that unit, in Settings and in onboarding (Bangladesh with ft³ sees the example trucks as 706.3 / 1059.4 / 1589.2 ft³).
+
+Rulings (cost if wrong):
+
+54. **A line keeps the size it had when added.** Editing the item in the volume list changes future lines and the box and furniture counts, but not lines already in a job. The counts use the item's current size.
+55. **"Add" for an item already in the job adds one more** to the same line, instead of making a second line.
+56. **Found while testing:** quick taps on + / − could miss one, because each tap used the count from before the previous tap was saved. + / − now changes the count in the database (`bumpVolumeLine`).
+57. **Also found while testing:** tapping Back straight after "+ Box" could still open the new box once it was made, because the job screen had become slower with more sections. Now the new box opens only if you are still on the job screen. Two browser tests also wait for the screen, or for a toast to go, before going on.
+
+**Bangla strings for native review (Phase 5):** `rm.vol.*`, `rm.cat.*`, `rm.truck.capacityIn`. All were written by Claude.
+
+Tests (2026-11-27):
+
+- Before (Phase 4 end): 331 unit tests, 126 browser passed, 29 skipped.
+- After: `npm run check` passed, 343 unit tests (+12: volume maths, job volume, lines, buffer, truck choice, volume list editing). Lint: 0 errors, the same 9 warnings.
+- E2E chromium + webkit + mobile-chrome: 136 passed, 29 skipped, 0 failed, 0 flaky (+10: 3 volume tests x 3 browsers, and the WebKit/phone runs that now pass). The new `e2e/volume.spec.ts` covers:
+  - 10 boxes and a sofa counted (2.50 m³, 2.75 m³ with the buffer, Truck 1)
+  - lines with search, + / − and a custom line (Truck 2), the buffer check and 0 %, and "Bigger than your largest truck"
+  - the ft³ switch: 51.50 m³ shows as 1818.7 ft³, and trucks show in ft³ (706.3)
+  - Bangla digits (১৮১৮.৭ ft³)
+  - the volume list editor: edit a size, add an item, move, hide, the default box size stays
+  - axe on the volume screen
 
 ## Test environment limits (not counted as passes)
 
