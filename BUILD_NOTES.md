@@ -49,7 +49,8 @@ npx tsx tools/config.ts sign          # writes public/config/v1.json
 | Removalist Phase 3 (load and unload check: continuous scan, counter, wrong-job warning, manual tick, missing reasons, status) | Done on branch `feature/removalist-mode` (pushed; not merged) | `events.test.ts`, `continuous.test.ts`, `e2e/loadcheck.spec.ts` (scan-hook build + fake-camera speed test) |
 | Removalist Phase 4 (condition reports, in-app camera, captions, hashes, signature pad, sign-off, locks, amendments, refused signature, delivery comparison, auto-close) | Done on branch `feature/removalist-mode` (pushed; not merged) | `condition.test.ts`, caption test, `e2e/condition.spec.ts` |
 | Removalist Phase 5 (volume estimate: counted boxes and furniture, lines, buffer, suggested truck, m³ / ft³, volume list editor) | Done on branch `feature/removalist-mode` (pushed; not merged) | `volumeMath.test.ts`, `volume.test.ts`, `e2e/volume.spec.ts` |
-| Removalist Phases 6-7 (PDFs/sharing/crew mode/job CSV/logo screen, finish) | Not started | `docs/removalist-plan.md` §10 |
+| Removalist Phase 6 (report PDFs, sharing, job CSV, crew mode with PIN, logo screen) | Done on branch `feature/removalist-mode` (pushed; not merged) | `jobReports.test.ts`, `crew.test.ts`, `e2e/share.spec.ts` (incl. Pro preview logo test and axe on the crew screen) |
+| Removalist Phase 7 (finish) | Not started | `docs/removalist-plan.md` §10 |
 | Deploy of Removalist Phases 1-5 | **Removalist Phases 1–5 live since 2026-11-29**: merge fa88374 pushed to main from this PC (57fbc71 → fa88374, fast-forward, no force); Workers Builds production build 3d76f70f succeeded (version 7640723e). Phones upgrade to schema v7 on first open (safety copy first). Phases 6–7 pending. | Before the merge: 343 unit / 136 browser passed, 29 skipped, on the feature branch; `npm run check` green on main. Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP, no console or CSP errors, Home / Seller / Removalist cards, the served JS has the Phase 3–5 screens |
 | Deploy of Removalist Phases 1-2 | **Live since 2026-11-27**: the owner pushed main (merge 57fbc71); Workers Builds production build 3d46df30 succeeded (version c88f904b). Removalist Phases 1–2 live; Phases 3–7 pending (Phase 3 is on the feature branch only). | Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP header, no console or CSP errors, Home / Seller / Removalist cards, the served JS is the new build |
 | 1.8 Offline, update prompt, launch | Update prompt and precache done; offline E2E and launch not yet | |
@@ -366,6 +367,54 @@ Tests (2026-11-27):
   - Bangla digits (১৮১৮.৭ ft³)
   - the volume list editor: edit a size, add an item, move, hide, the default box size stays
   - axe on the volume screen
+
+## Removalist mode, Phase 6 (2026-12-01)
+
+The owner said "go" for Phase 6 (it had been paused once; this was the resume). Branch `feature/removalist-mode`. Step 0: the tree was clean at 6f34a59, so there was nothing left over from the stopped start.
+
+Built:
+
+- **Logo screen** (Business details → Logo). Pick a photo or image file; it is shrunk to 600 px like other photos and saved in `business_profile.logo` (at most 200 KB): PNG if the picture was a PNG and fits, otherwise JPEG with lower quality until it fits. Never WebP. It can be changed or removed. The screen says whether labels and reports will show it: with Removalist Pro "Shown on labels and reports."; on Free "…On Free, they show the business name." The service hands the logo to reports and labels only with Pro (`reportLogo`, `labelLogo`).
+- **Report PDFs** (`src/core/pdf/jobReports.ts`, pdf-lib + the canvas text renderer for Bangla, A4). What a report says is worked out first (`reportBlocks`, tested), then drawn.
+  - Shared header: business name (or the Pro logo), phone, ABN/licence, job number with the report name, customer, date. Footer: "Page x of y" on every page, plus the disclaimer on condition reports.
+  - Box list: counts, each box / piece with room, FRAGILE / OPEN FIRST, and its contents.
+  - Condition report, pickup: per piece the tags, note and photo thumbnails two per row, each with its time, "Imported photo — time not verified" and "Phone clock may have been wrong" where they apply; amendments with their time and photos; both signatures (or "Customer refused to sign"), the signed time, the report hash shortened and in full in small print, and the disclaimer. "Not signed yet" before sign-off.
+  - Condition report, delivery: the same, with "Changes since pickup" first, including missing pieces.
+  - Load / unload summary: counts, missing pieces with reasons, hand ticks (☛, with times) and wrong-job scans (with times).
+  - Volume summary: counted boxes and furniture, lines with quantities, total in the business's unit, buffer, suggested truck, and "Volume only…". No prices.
+  - Thumbnails that aren't JPEG or PNG (WebP) are redrawn as JPEG in a canvas before embedding. A photo that can't be read shows a grey "Photo not on this phone" box.
+- **Job CSV** (`exportJob.ts`, always free): one row per box / piece with contents, size, pickup and delivery tags and notes, loaded / unloaded (scanned or by hand) and the missing reason. UTF-8 with a BOM; formulas neutralised like the existing CSV.
+- **Share section** on the job screen (replaces the disabled row): the 5 PDFs and the CSV. `navigator.share({ files, text })` with a short message in the screen's language ("J-0042 · Box list from Fast Movers"); without file sharing it downloads and says "Saved — attach it in WhatsApp or email". A PDF over 10 MB shows "Smaller photos" (thumbnails re-made at 220 px, JPEG 0.5, for that PDF only) or "Share anyway". After a sign-off the condition screen shows "Send to customer now".
+- **Crew mode** (`Crew.tsx`, `repo/removalist/crew.ts`): "Turn on crew mode" on the job screen. The first time, it asks for a 4-digit PIN (typed twice). The crew screen has only Load · Unload · Condition · Sign · Call office (tel: the business phone), buttons at least 56 px (72 px), large text, and a one-tap EN/BN switch. No tab bar; any other screen (job screen, Settings, Bin, box screens) shows the crew screen instead. Leaving needs the PIN. Settings → Crew PIN sets or changes it, with the note that it only stops casual changes and is not strong security.
+
+Rulings (cost if wrong):
+
+58. **Crew mode is a `meta` row (`crew_mode` = job id)**, added to the device-local list that backups leave out, so it survives a reload and never travels. A job that is gone ends crew mode. The PIN hash and salt live in `business_profile` and do travel in backups (a restored phone keeps the same PIN). Cost: none known.
+59. **PIN: PBKDF2-SHA-256, 100 000 iterations, 16-byte random salt, WebCrypto**, compared without early exit. 4 digits is 10 000 values; the screens never call it security.
+60. **The worker now awaits service results**, because PIN hashing is async. Sync methods are unchanged.
+61. **Blocked in the service layer in crew mode**: bin a job; delete a box, item, photo, truck or room; remove a volume line (set to 0 or − on the last one); business details, logo, trucks, buffer, volume list, crew PIN, workspace rename; Erase all data; empty the Bin. **Restore from a backup is refused in the worker** too (it replaces all data). Allowed: load/unload check, condition, sign-off, language, reading, reports and sharing. The automatic 30-day Bin purge still runs. A blocked call shows "Not allowed in crew mode."
+62. **Reports are in the screen's language.** In English, symbols the built-in fonts lack are written with ones they have (→ as "->", … as "...", • as "-") so English reports stay real, searchable text; Bangla lines are drawn as pictures, as on labels.
+63. **The logo replaces the business name in the report header** (Pro only); label rules from Phase 2 are unchanged.
+64. **Share rows are named "Condition report · Pickup (PDF)" / "· Delivery (PDF)"**, not "Pickup condition report", so they don't clash with the existing "Pickup condition" row (and its tests).
+65. **"Send to customer now" stays on the signed condition screen** (not only a 5-second toast), so the crew can't miss it.
+66. **Crew screen: Condition and Sign go to Pickup until it is signed, then Delivery.** Sign is greyed out when both are signed.
+67. **Changing the PIN doesn't ask for the old PIN**: Settings can't be reached in crew mode, so only the owner (outside crew mode) gets there.
+68. No new npm packages.
+
+**Bangla strings for native review (Phase 6):** `rm.pdf.*`, `rm.share.*`, `rm.logo.*`, `rm.crew.*`, `rm.pin.*`, including `rm.pin.note`. All were written by Claude.
+
+Tests (2026-12-01):
+
+- Before (Phase 5 end): 343 unit tests, 136 browser passed, 29 skipped.
+- After: typecheck and build pass, lint 0 errors / the same 9 warnings, **363 unit tests** (+20: report contents for all 5 reports, page numbering and header on every page, disclaimer footer, WebP → JPEG embedding, "Smaller photos" and the 10 MB check, logo only when passed, PIN hashing, crew-mode service blocks and exit with the PIN, crew flag left out of backups, logo rules, job CSV).
+- E2E chromium + webkit + mobile-chrome, full suite: 152 passed, 32 skipped, 2 failed. Both failures were the new PDF test drawing the second signature before the crew-leader pad had appeared (a test timing fault; it waits for the crew name field now, as `condition.spec.ts` does). `e2e/share.spec.ts` then passed twice in all 3 browsers (18 passed, 3 skipped each run). So: **154 passed, 32 skipped, 0 failed** (+18 passed; +3 skipped = the Pro-only logo test in the normal build). New tests:
+  - pickup and delivery PDFs download; the delivery PDF has "Changes since pickup" first and "Box 1: OK at pickup -> Dented at delivery"; "Send to customer now"; the other 3 PDFs and the CSV download
+  - the download fallback toast, and the share sheet path with the file and message
+  - PDFs in the Bangla UI (Bangla lines as pictures)
+  - crew mode: PIN set (mismatch caught), 56 px buttons, tel: link, no tab bar, job screen / Settings / Bin show the crew screen, Load opens, EN/BN switch, survives a reload (not in Windows WebKit, which has no lasting storage), wrong PIN refused, right PIN leaves
+  - axe on the crew screen
+  - logo: Free build shows the Free note and no image in the PDF
+- Pro preview build (`VITE_PREVIEW_PAID_PLANS=1 npm run build && PRO_E2E=1 npx playwright test e2e/share.spec.ts --project=chromium -g logo`): 1 passed: the logo is in the PDF and the business name is not.
 
 ## Test environment limits (not counted as passes)
 

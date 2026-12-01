@@ -5,3 +5,6 @@ export * from './pieces';
 export * from './events';
 export * from './condition';
 export * from './volume';
+export * from './crew';
+export * from './reportData';
+export * from './exportJob';

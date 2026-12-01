@@ -1,9 +1,9 @@
 // Removalist settings: business details, trucks and the volume list (plan §6). Opened from the Settings tab.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context';
 import { navigate } from '../../router';
-import { Button, Field, Group, IconButton, Page, Row, inputClass } from '../../ui';
-import { ChevronDown, ChevronUp, EyeOff, Trash2 } from 'lucide-react';
+import { Button, Field, Group, Icon, IconButton, Page, Row, inputClass } from '../../ui';
+import { ChevronDown, ChevronUp, EyeOff, ImagePlus, Trash2 } from 'lucide-react';
 import type { BusinessProfile, Truck, VolumeItem } from '../../../core/repo';
 import { formatVolume, parseVolume, roundFor, toUnit, type VolumeUnit } from '../../../core/removalist/volumeMath';
 import { SHEETS, type SheetId } from '../../../core/labels/layout';
@@ -16,6 +16,7 @@ export function RemovalistSettingsRows() {
       <Row title={t('rm.settings.business')} onClick={() => navigate('/business')} />
       <Row title={t('rm.settings.trucks')} onClick={() => navigate('/trucks')} />
       <Row title={t('rm.settings.catalogue')} onClick={() => navigate('/volume-catalogue')} />
+      <Row title={t('rm.pin.row')} onClick={() => navigate('/crew-pin')} />
     </Group>
   );
 }
@@ -63,6 +64,7 @@ export function BusinessPage() {
         {error && <p role="alert" className="text-danger">{error}</p>}
         <Button type="submit" className="mt-3">{t('box.save')}</Button>
       </form>
+      <LogoEditor />
     </Page>
   );
 }
@@ -191,5 +193,64 @@ export function VolumeCataloguePage() {
         {editing && editing.id == null ? form : <Button variant="secondary" className="w-full" onClick={() => { setError(null); setEditing({ id: null, en: '', bn: '', size: '' }); }}>{t('rm.cat.add')}</Button>}
       </div>
     </Page>
+  );
+}
+
+/**
+ * Business details → Logo (Phase 6, owner's answer): from a photo or an image file, shrunk like other photos and
+ * stored in the business profile (at most 200 KB). Labels and reports show it only with Removalist Pro; Free shows
+ * the business name. It can be changed or removed at any time.
+ */
+function LogoEditor() {
+  const { db, workspace, t, toast } = useApp();
+  const ws = workspace!;
+  const [url, setUrl] = useState<string | null>(null);
+  const [pro, setPro] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const load = useCallback(async () => {
+    const logo = await db.getBusinessLogo(ws.id);
+    setUrl((old) => { if (old) URL.revokeObjectURL(old); return logo ? URL.createObjectURL(new Blob([new Uint8Array(logo.bytes)], { type: logo.mime })) : null; });
+    setPro((await db.check('logo_branding', ws.id)).allowed);
+  }, [db, ws.id]);
+  useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const { processLogo } = await import('../../../core/photos/encode');
+      const logo = await processLogo(file);
+      await db.setBusinessLogo(ws.id, logo.bytes, logo.mime);
+      toast(t('rm.logo.saved'));
+      await load();
+    } catch (e) {
+      toast(t('error.generic', { msg: (e as Error).message }));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+  const remove = async () => {
+    if (!confirm(t('rm.logo.removeConfirm'))) return;
+    await db.removeBusinessLogo(ws.id);
+    toast(t('rm.logo.removed'));
+    await load();
+  };
+  return (
+    <section className="mt-6" aria-labelledby="logo-title">
+      <h2 id="logo-title" className="px-1 pb-1.5 text-footnote text-text-2">{t('rm.logo.title')}</h2>
+      <div className="rounded-md bg-surface p-3">
+        {url ? <img src={url} alt={t('rm.logo.alt')} className="max-h-24 max-w-full object-contain" data-testid="logo-preview" />
+          : <p className="text-body text-text-2">{t('rm.logo.none')}</p>}
+        <p className="mt-2 text-footnote text-text-2" data-testid="logo-plan">{pro ? t('rm.logo.pro') : t('rm.logo.free')}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-md bg-accent-fill px-4 text-body font-semibold text-on-accent ${busy ? 'opacity-40' : ''}`}>
+            <Icon as={ImagePlus} size={20} className="mr-2" />{url ? t('rm.logo.change') : t('rm.logo.add')}
+            <input ref={input} type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
+          </label>
+          {url && <Button variant="ghost" className="text-danger" onClick={remove}>{t('rm.logo.remove')}</Button>}
+        </div>
+      </div>
+    </section>
   );
 }

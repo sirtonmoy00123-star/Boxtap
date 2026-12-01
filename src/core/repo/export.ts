@@ -1,7 +1,7 @@
 // CSV export (C-13, always free, never blocked), move-status summary (arrival check) and Erase all data.
 import { type Ctx, num, str, write } from './core';
 
-const cell = (raw: string | null | undefined): string => {
+export const cell = (raw: string | null | undefined): string => {
   if (raw == null) return '';
   // Neutralise spreadsheet formulas (= + - @ tab CR at the start), then quote when needed.
   const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;

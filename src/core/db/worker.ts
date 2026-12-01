@@ -113,6 +113,8 @@ function close() {
 /** Crash-safe restore (API_CONTRACTS §6.2 rule 5): validate a copy, park it, swap, reopen. */
 async function restore(bytes: Uint8Array): Promise<RestoreResult> {
   if (!sqlite3 || !db) throw new Error('database is not open');
+  // Crew mode (Phase 6): a restore replaces all data, so it is refused like Erase.
+  if (db.selectValue(`SELECT value FROM meta WHERE key='crew_mode'`) != null) throw new Error('crew_mode');
   const v = validateImport(sqlite3, bytes);
   if (persistent && pool) {
     const est = await navigator.storage?.estimate?.();
@@ -180,7 +182,7 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
         if (!service) throw new Error('database is not open');
         const fn = service[req.method] as (...a: unknown[]) => unknown;
         if (typeof fn !== 'function') throw new Error(`unknown method ${String(req.method)}`);
-        value = fn(...req.args);
+        value = await fn(...req.args); // a few methods are async (the crew PIN uses WebCrypto)
         if (req.method === 'eraseAll') {
           // Review finding 7: no copy of the erased data may stay behind (before-restore copy, free pages).
           if (pool) { pool.unlink(SAFETY_FILE); pool.unlink(RESTORE_FILE); pool.unlink(MIGRATE_FILE); }

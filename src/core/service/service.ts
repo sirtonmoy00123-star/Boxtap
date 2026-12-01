@@ -30,35 +30,51 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     if (!r.allowed) throw new BlockedError(r.reason);
   };
 
+  /** Crew mode (Phase 6): deleting, business settings and erasing are refused here, not only hidden in the UI. */
+  const crew = <A extends unknown[], T>(fn: (...a: A) => T) => (...a: A): T => { R.assertNotCrew(ctx); return fn(...a); };
+
   return {
     // Workspaces and rooms
     createWorkspace: (w: Parameters<typeof R.createWorkspace>[1]) => R.createWorkspace(ctx, w),
     listWorkspaces: () => R.listWorkspaces(ctx),
     getWorkspace: (id: string) => R.getWorkspace(ctx, id),
-    renameWorkspace: (id: string, name: string) => R.renameWorkspace(ctx, id, name),
+    renameWorkspace: crew((id: string, name: string) => R.renameWorkspace(ctx, id, name)),
     setWorkspaceLanguage: (id: string, language: 'en' | 'bn') => {
       ctx.db.exec({ sql: 'UPDATE workspaces SET language=?, updated_at=? WHERE id=?', bind: [language, ctx.now(), id] });
     },
     createRoom: (wsId: string, name: string, colour?: string) => R.createRoom(ctx, wsId, name, colour),
     listRooms: (wsId: string) => R.listRooms(ctx, wsId),
     renameRoom: (id: string, name: string) => R.renameRoom(ctx, id, name),
-    deleteRoom: (id: string) => R.deleteRoom(ctx, id),
+    deleteRoom: crew((id: string) => R.deleteRoom(ctx, id)),
 
     // Removalist (plan §4-§7). Reading, search, restore from the Bin and archive are never gated.
     createRemovalistWorkspace: (s: R.RemovalistSetup) => R.createRemovalistWorkspace(ctx, s),
     getBusinessProfile: (wsId: string) => R.getBusinessProfile(ctx, wsId),
-    updateBusinessProfile: (wsId: string, p: Parameters<typeof R.updateBusinessProfile>[2]) => R.updateBusinessProfile(ctx, wsId, p),
+    updateBusinessProfile: crew((wsId: string, p: Parameters<typeof R.updateBusinessProfile>[2]) => R.updateBusinessProfile(ctx, wsId, p)),
+    // Phase 6: the logo can always be added; labels and reports show it only with Removalist Pro (reportLogo).
+    getBusinessLogo: (wsId: string) => R.getBusinessLogo(ctx, wsId),
+    setBusinessLogo: crew((wsId: string, bytes: Uint8Array, mime: string) => R.setBusinessLogo(ctx, wsId, bytes, mime)),
+    removeBusinessLogo: crew((wsId: string) => R.removeBusinessLogo(ctx, wsId)),
+    // Crew mode: kept on this phone only. Leaving it needs the PIN.
+    crewModeJob: () => R.crewModeJob(ctx),
+    hasCrewPin: (wsId: string) => R.hasCrewPin(ctx, wsId),
+    setCrewPin: crew((wsId: string, pin: string) => R.setCrewPin(ctx, wsId, pin)),
+    enterCrewMode: (jobId: string) => R.enterCrewMode(ctx, jobId),
+    exitCrewMode: (pin: string) => R.exitCrewMode(ctx, pin),
+    // Reports and the job CSV: never gated.
+    jobReportData: (jobId: string) => R.jobReportData(ctx, jobId),
+    exportJobCsv: (jobId: string) => R.exportJobCsv(ctx, jobId),
     listTrucks: (wsId: string) => R.listTrucks(ctx, wsId),
-    addTruck: (wsId: string, tr: R.TruckInput) => R.addTruck(ctx, wsId, tr),
-    updateTruck: (id: string, tr: R.TruckInput) => R.updateTruck(ctx, id, tr),
-    deleteTruck: (id: string) => R.deleteTruck(ctx, id),
+    addTruck: crew((wsId: string, tr: R.TruckInput) => R.addTruck(ctx, wsId, tr)),
+    updateTruck: crew((id: string, tr: R.TruckInput) => R.updateTruck(ctx, id, tr)),
+    deleteTruck: crew((id: string) => R.deleteTruck(ctx, id)),
     listVolumeCatalogue: (wsId: string) => R.listVolumeCatalogue(ctx, wsId),
     createJob: (wsId: string, j: R.JobInput) => { gate('add_job', wsId); return R.createJob(ctx, wsId, j); },
     getJob: (id: string) => R.getJobRow(ctx, id),
     listJobs: (wsId: string, opts: Parameters<typeof R.listJobs>[2]) => R.listJobs(ctx, wsId, opts),
     updateJob: (id: string, j: R.JobInput) => R.updateJob(ctx, id, j),
     setJobStatus: (id: string, status: R.JobStatus) => R.setJobStatus(ctx, id, status),
-    binJob: (id: string) => R.binJob(ctx, id),
+    binJob: crew((id: string) => R.binJob(ctx, id)),
     restoreJob: (id: string) => R.restoreJob(ctx, id),
     archiveJob: (id: string, archived: boolean) => R.archiveJob(ctx, id, archived),
     // Phase 2: boxes and furniture pieces in a job, its rooms, its labels. Removalist has no box limit (can()).
@@ -77,13 +93,13 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     // Phase 5: volume estimate. Never gated; no prices.
     jobVolume: (jobId: string) => R.jobVolume(ctx, jobId),
     addVolumeLine: (jobId: string, l: Parameters<typeof R.addVolumeLine>[2]) => R.addVolumeLine(ctx, jobId, l),
-    setVolumeLineQty: (lineId: string, qty: number) => R.setVolumeLineQty(ctx, lineId, qty),
-    bumpVolumeLine: (lineId: string, delta: 1 | -1) => R.bumpVolumeLine(ctx, lineId, delta),
-    setBufferPct: (wsId: string, pct: number) => R.setBufferPct(ctx, wsId, pct),
-    addVolumeItem: (wsId: string, i: R.VolumeItemInput) => R.addVolumeItem(ctx, wsId, i),
-    updateVolumeItem: (id: string, i: R.VolumeItemInput) => R.updateVolumeItem(ctx, id, i),
-    hideVolumeItem: (id: string) => R.hideVolumeItem(ctx, id),
-    moveVolumeItem: (id: string, dir: -1 | 1) => R.moveVolumeItem(ctx, id, dir),
+    setVolumeLineQty: (lineId: string, qty: number) => { if (qty === 0) R.assertNotCrew(ctx); return R.setVolumeLineQty(ctx, lineId, qty); },
+    bumpVolumeLine: (lineId: string, delta: 1 | -1) => { if (delta < 0) R.assertNotCrew(ctx); return R.bumpVolumeLine(ctx, lineId, delta); },
+    setBufferPct: crew((wsId: string, pct: number) => R.setBufferPct(ctx, wsId, pct)),
+    addVolumeItem: crew((wsId: string, i: R.VolumeItemInput) => R.addVolumeItem(ctx, wsId, i)),
+    updateVolumeItem: crew((id: string, i: R.VolumeItemInput) => R.updateVolumeItem(ctx, id, i)),
+    hideVolumeItem: crew((id: string) => R.hideVolumeItem(ctx, id)),
+    moveVolumeItem: crew((id: string, dir: -1 | 1) => R.moveVolumeItem(ctx, id, dir)),
     // Phase 4: condition reports and sign-off. Condition photos are limited per piece per stage (can()).
     stageSummary: (jobId: string, stage: R.Stage) => R.stageSummary(ctx, jobId, stage),
     getConditionRecord: (jobId: string, boxId: string, stage: R.Stage) => R.getConditionRecord(ctx, jobId, boxId, stage),
@@ -106,6 +122,7 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     checkState: (jobId: string, d: R.Direction) => R.checkState(ctx, jobId, d),
     finishCheck: (jobId: string, d: R.Direction, reasons: Parameters<typeof R.finishCheck>[3]) => R.finishCheck(ctx, jobId, d, reasons),
     checkCounts: (jobId: string) => R.checkCounts(ctx, jobId),
+    reportLogo: (wsId: string) => { try { gate('logo_branding', wsId); } catch { return null; } return R.getBusinessLogo(ctx, wsId); },
     labelLogo: (wsId: string) => { try { gate('logo_branding', wsId); } catch { return null; } return R.getBusinessLogo(ctx, wsId); },
 
     // Boxes and labels
@@ -113,7 +130,7 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     getBox: (id: string) => R.getBox(ctx, id),
     listBoxes: (wsId: string) => R.listBoxes(ctx, wsId),
     updateBox: (id: string, b: R.BoxInput) => R.updateBox(ctx, id, b),
-    deleteBox: (id: string) => R.deleteBox(ctx, id),
+    deleteBox: crew((id: string) => R.deleteBox(ctx, id)),
     // H-06 (review finding 6): restoring from the bin is access to existing data, never gated.
     restoreBox: (id: string) => R.restoreBox(ctx, id),
     boxByLabel: (code: string) => R.boxByLabel(ctx, code),
@@ -127,7 +144,7 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     getItem: (id: string) => R.getItem(ctx, id),
     listItems: (boxId: string) => R.listItems(ctx, boxId),
     updateItem: (id: string, i: Parameters<typeof R.updateItem>[2]) => R.updateItem(ctx, id, i),
-    deleteItem: (id: string) => R.deleteItem(ctx, id),
+    deleteItem: crew((id: string) => R.deleteItem(ctx, id)),
     restoreItem: (id: string) => {
       R.restoreItem(ctx, id);
     },
@@ -142,7 +159,7 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     allLivePhotos: () => R.allLivePhotos(ctx),
     itemThumbs: (boxId: string) => R.itemThumbs(ctx, boxId),
     getPhoto: (id: string) => R.getPhoto(ctx, id),
-    deletePhoto: (id: string) => R.deletePhoto(ctx, id),
+    deletePhoto: crew((id: string) => R.deletePhoto(ctx, id)),
     setPhotoDriveRef: (id: string, ref: string, fileId: string) => R.setPhotoDriveRef(ctx, id, ref, fileId),
     outboxDue: (nowIso: string) => R.outboxDue(ctx, nowIso),
     outboxCount: (op?: R.OutboxRow['op']) => R.outboxCount(ctx, op),
@@ -172,10 +189,10 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     listOrders: (wsId: string, status?: R.OrderStatus) => { gate('orders', wsId); return R.listOrders(ctx, wsId, status); },
     getOrder: (id: string) => R.getOrder(ctx, id),
     addOrderLine: (orderId: string, itemId: string, qty: number) => R.addOrderLine(ctx, orderId, itemId, qty),
-    removeOrderLine: (lineId: string) => R.removeOrderLine(ctx, lineId),
+    removeOrderLine: crew((lineId: string) => R.removeOrderLine(ctx, lineId)),
     packOrder: (orderId: string) => R.packOrder(ctx, orderId),
     deliverOrder: (orderId: string) => R.deliverOrder(ctx, orderId),
-    cancelOrder: (orderId: string) => R.cancelOrder(ctx, orderId),
+    cancelOrder: crew((orderId: string) => R.cancelOrder(ctx, orderId)),
     addVariant: (itemId: string, label: string, boxId?: string) => {
       const it = R.getItem(ctx, itemId);
       if (!it) throw new Error('item not found');
@@ -212,13 +229,13 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     // Export, arrival check, erase (C-13): never gated
     exportCsv: (wsId: string) => R.exportCsv(ctx, wsId),
     moveSummary: (wsId: string) => R.moveSummary(ctx, wsId),
-    eraseAll: () => R.eraseAll(ctx),
+    eraseAll: crew(() => R.eraseAll(ctx)),
 
     // Reading is never gated (H-06)
     search: (wsId: string, q: string) => R.search(ctx, wsId, q),
     counts: (wsId: string) => R.counts(ctx, wsId),
     listBin: (wsId: string) => R.listBin(ctx, wsId),
-    purgeBin: () => R.purgeBin(ctx),
+    purgeBin: crew(() => R.purgeBin(ctx)),
     changeSeq: () => R.changeSeq(ctx),
 
     /** Answers "may I?" for the UI (e.g. show the upgrade screen before opening the form). */

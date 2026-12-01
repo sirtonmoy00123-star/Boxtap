@@ -13,6 +13,7 @@ import { CONDITION_TAGS, type Comparison, type ConditionPhoto, type ConditionRec
 import { jobNumber } from '../../../core/repo/removalist/jobs';
 import { CameraCapture } from './Camera';
 import { showJobNumber } from './Jobs';
+import { SendToCustomer } from './Share';
 import type { Key } from '../../../i18n/i18n';
 
 const stageKey = (s: Stage): Key => (s === 'pickup' ? 'rm.stage.pickup' : 'rm.stage.delivery');
@@ -59,6 +60,7 @@ export function ConditionStagePage({ id, stage }: { id: string; stage: Stage }) 
           <span>{t('rm.cond.signedOn', { when: date(s.locked.at, true) })}. {t('rm.cond.locked')}{s.locked.customerRefused ? ` ${t('rm.sign.refusedNote')}` : ''}</span>
         </p>
       )}
+      {s.locked && <SendToCustomer jobId={id} stage={stage} />}
       {cmp && s.locked == null && <ComparisonList cmp={cmp} />}
       {cmp && s.locked != null && <ComparisonList cmp={cmp} />}
       <Group title={t('rm.pieces.title')} label={t('rm.pieces.title')}>

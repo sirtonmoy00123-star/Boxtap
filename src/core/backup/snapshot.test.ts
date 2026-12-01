@@ -15,7 +15,7 @@ function liveDb() {
   const ws = R.createWorkspace(ctx, { type: 'home', name: 'Move', country: 'AU', currency: 'AUD', language: 'en' });
   const box = R.createBox(ctx, ws.id, { name: 'Kitchen' });
   R.addItem(ctx, { workspaceId: ws.id, locationId: box.id, name: 'Kettle' });
-  db.exec(`INSERT INTO meta (key,value) VALUES ('install_id','dev-1'),('device_hint','Mia phone')`);
+  db.exec(`INSERT INTO meta (key,value) VALUES ('install_id','dev-1'),('device_hint','Mia phone'),('crew_mode','job-1')`);
   db.exec(`INSERT INTO time_guard (id,max_seen_at) VALUES (1,'2026-11-25T00:00:00Z')`);
   db.exec(`INSERT INTO drive_link (id,google_email,folder_id,device_id,key_id,snapshots_folder_id,photos_folder_id,lock_file_id,connected_at) VALUES (1,'a@b.c','f1','d1','bk_1','s','p','l','x')`);
   return db;
@@ -47,7 +47,7 @@ describe('snapshot export and import validation', () => {
     check.checkRc(sqlite3.capi.sqlite3_deserialize(check, 'main', p, copy.bytes.length, copy.bytes.length, sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite3.capi.SQLITE_DESERIALIZE_RESIZEABLE));
     expect(check.selectValue('SELECT count(*) FROM drive_link')).toBe(0);
     expect(check.selectValue('SELECT count(*) FROM time_guard')).toBe(0);
-    expect(check.selectValue(`SELECT count(*) FROM meta WHERE key IN ('install_id','device_hint')`)).toBe(0);
+    expect(check.selectValue(`SELECT count(*) FROM meta WHERE key IN ('install_id','device_hint','crew_mode')`)).toBe(0);
     expect(check.selectValue('SELECT name FROM items')).toBe('Kettle');
     expect(copy.counts).toEqual({ boxes: 1, items: 1 });
   });

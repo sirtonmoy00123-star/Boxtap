@@ -19,6 +19,9 @@ export interface AppState {
   showUpgrade: (reason: string) => void;
   /** A short message at the bottom. With an action (e.g. Undo) it stays 5 s (DESIGN_SYSTEM §7). */
   toast: (msg: string, action?: ToastAction) => void;
+  /** Removalist crew mode (Phase 6): the job it is on for, kept on this phone only; null when off. */
+  crew: string | null;
+  setCrew: (jobId: string | null) => void;
 }
 
 export const AppContext = createContext<AppState | null>(null);
