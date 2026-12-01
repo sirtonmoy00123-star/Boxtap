@@ -14,6 +14,7 @@ BoxTap keeps everything on your phone, in the browser. Nothing goes to a server 
 - **What will you use BoxTap for?**
   - *Moving or storage*: boxes, rooms and what's inside (Home mode).
   - *Selling stock*: stock kept in boxes (Seller mode). The stock buttons come in a later phase.
+  - *Removalist business*: jobs, labels, load check, condition photos and reports for a moving business (Removalist mode, below).
 - **Name this list**: any name, for example "Our move". You can leave it empty.
 - **Warning box**: your boxes live only in this browser. Clearing the site's data, or deleting the home-screen icon on iPhone, deletes them. Back up.
 - **Start**: shows your **12-word recovery code**.
@@ -86,6 +87,80 @@ Marked **Pro**. They need the Seller Pro plan; while paid plans are skipped they
   - **Cancel order** puts the booked stock back.
   - **Send order to customer** shares the order as text (for example on WhatsApp).
 - **Variants** on the item page: **Add variant** (e.g. Size 8, Red) makes a separate item with its own stock, linked to the others. The item page lists all variants and the total in stock. Search finds variant names.
+
+## Removalist mode (Removalist business)
+
+For a moving business. One Removalist list is your business; each move is a **job** inside it. Everything stays on the phone, like the other modes. Back up often.
+
+### Setting up
+
+- **Your business**: business name and phone (needed), email, ABN or licence, address. They go on labels and reports.
+- **Where do you work?** Australia (A$, m³) or Bangladesh (৳, m³ or ft³).
+- **Your data stays on this phone** → **I understand**, then the 12-word recovery code, as for every list.
+- **Your trucks (optional)**: name and size, used to suggest a truck. **Skip, no trucks** is fine; add them later in Settings.
+
+### Jobs
+
+- The **Jobs** tab lists jobs with the customer, job number (J-0042), move date and area. Search by name, phone, address or job number; filter **Upcoming**, **Today**, **In progress**, **Closed**.
+- **New job**: customer name (the name on labels fills in with their last name; you can change it), phone, email, pickup and delivery addresses, move date and time, crew leader, notes.
+- **Status**: Booked → Packing (when the first box is added) → Loaded → Delivered → Closed. The checks and the delivery sign-off move it on by themselves.
+- **Move job to Bin** keeps it for 30 days. A job with a signed report can only be archived, not deleted.
+
+### Boxes, furniture and labels
+
+- On the job screen: **+ Box**, **+ Furniture piece**, or **+ 10 boxes**. Boxes are numbered per job (Box 1, Box 2…), furniture as Piece 1, Piece 2…
+- Each box has a destination room, Fragile / Open first, a name and contents, like a Home box.
+- **Print labels**: all or chosen boxes, on the Avery sheet from Business details, with a start position. Each label shows the business name (or logo with Pro), "Box 12 of 45", "Khan · J-0042", the room, Fragile / Open first and the QR code. If boxes are added after printing, the screen warns that older labels show the old total.
+
+### Load and unload check
+
+- **Load check** / **Unload check** on the job screen, or the round **Scan** button → pick the job and Loading or Unloading.
+- Point the camera at the labels: the counter shows "32 of 45 loaded". A box from another job gives a loud warning; an unknown label says so. Keep the screen on while loading.
+- A damaged label: **Tick** the box by hand (marked "Ticked by hand").
+- **Finish**: every missing box needs a reason (Left behind on purpose, Customer is taking it, Not found, Other with a note).
+
+### Condition reports and sign-off
+
+- **Pickup condition** and **Delivery condition** on the job screen. **Start: first piece not recorded**, then **Next piece** walks through the pieces.
+- For each piece: tags (OK, Scratched, Dented, Chipped, Torn, Stained, Broken, Already damaged before move, Other), a note and photos. The in-app camera stamps the date, job, box and stage on each photo. Imported photos are marked "Imported photo — time not verified". Free: 3 photos per piece per stage; Pro: 10.
+- **Sign off**: the customer types their name and signs on the screen (or tick **Customer refused to sign**), then the crew leader signs. **Sign and lock** locks the stage. After that only an **amendment** (a note, with optional tags and photos) can be added.
+- The record is made on your phone to document the condition of goods. It is not legal advice.
+- Delivery shows **Changes since pickup** (for example "Box 1: OK at pickup → Dented at delivery") and missing pieces. The delivery sign-off closes the job.
+
+### Volume estimate
+
+- **Volume estimate** on the job screen: boxes count by their box size, furniture by its type; add other items from the volume list or your own. Shows the total, the buffer (default 10%) and the smallest truck that fits.
+- Volume only: BoxTap does not make prices or quotes.
+- **Settings → Volume list** to edit sizes, add, hide or reorder items.
+
+### Reports and sharing
+
+- **Share reports** on the job screen: Box list, Condition report · Pickup, Condition report · Delivery, Load and unload summary, Volume summary (PDF), and the Job spreadsheet (CSV). All free.
+- On a phone the share sheet opens with the file and a short message (WhatsApp, email…). Where that isn't possible the file downloads: "Saved — attach it in WhatsApp or email".
+- A PDF over 10 MB offers **Smaller photos** (smaller pictures in that PDF only) or **Share anyway**.
+- After a sign-off, **Send to customer now** on the condition screen.
+- Reports are in the app's language.
+
+### Crew mode
+
+- **Turn on crew mode** on the job screen hands the phone to the crew: only **Load**, **Unload**, **Condition**, **Sign** and **Call office**, with big buttons and a one-tap English / বাংলা switch.
+- The first time, set a 4-digit **crew PIN** (also in **Settings → Crew PIN**). Leaving crew mode needs it.
+- In crew mode nothing can be deleted, business settings can't be changed, and data can't be erased or restored. Crew mode stays on after closing the app and is kept on this phone only.
+- The PIN stops casual changes on a shared phone. It is not strong security: anyone who clears the browser's data gets past it, and that also wipes BoxTap.
+
+### Settings (Removalist)
+
+- **Business details**: name, phone, email, ABN or licence, address, m³ / ft³, label sheet, and **Logo** (from a photo or image file; change or remove any time). Labels and reports show the logo only with Removalist Pro; Free shows the business name.
+- **Trucks**, **Volume list**, **Crew PIN**.
+
+### Free and Pro
+
+- Free: 2 active jobs at a time (closed, archived and binned jobs don't count), 3 condition photos per piece per stage. Every report, sharing, the CSV, the load check, crew mode, backup and restore are free.
+- Removalist Pro: unlimited active jobs, 10 condition photos per piece per stage, your logo on labels and reports. (Paid plans are not on sale yet.)
+
+### Restoring a big backup
+
+Restoring reads the backup file a piece at a time and saves photos one by one, so a backup with many job photos can be restored on a phone.
 
 ## Spare labels
 

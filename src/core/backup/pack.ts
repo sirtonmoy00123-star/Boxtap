@@ -6,6 +6,8 @@ import { fromUtf8, utf8 } from '../util/encoding';
 export interface Entry { name: string; data: Uint8Array }
 
 const MAGIC = utf8('BTPK1');
+/** Largest single entry a restore will make room for (the database; photos are at most 600 KB). */
+export const MAX_ENTRY = 512 * 1024 * 1024;
 const NAME_OK = /^[A-Za-z0-9_][A-Za-z0-9_.\-/]{0,199}$/;
 const okName = (n: string) => NAME_OK.test(n) && !n.split('/').some((p) => p === '..' || p === '.' || p === '');
 
@@ -88,6 +90,7 @@ export async function unpackStream(chunks: AsyncIterable<Uint8Array>, onEntry: (
       const name = fromUtf8(head.subarray(2, 2 + nl));
       if (!okName(name)) throw new Error('bad entry name in backup');
       const size = new DataView(head.buffer).getUint32(2 + nl);
+      if (size > MAX_ENTRY) throw new Error('backup entry is too large');
       head = new Uint8Array(0);
       entry = { name, data: new Uint8Array(size), fill: 0 };
       if (size === 0) { entry = null; await onEntry({ name, data: new Uint8Array(0) }); }

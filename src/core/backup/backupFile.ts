@@ -2,9 +2,10 @@
 import type { Db } from '../db/client';
 import { SCHEMA_VERSION } from '../db/schema';
 import {
-  createKeyMaterial, decryptBlob, encryptFile, importBackupKey, readHeader, rewrapBackupKey, unwrapBackupKey, type WrappedKey,
+  createKeyMaterial, encryptFile, importBackupKey, readHeader, rewrapBackupKey, unwrapBackupKey, type WrappedKey,
 } from './crypto';
-import { pack, unpackStream } from './pack';
+import { pack } from './pack';
+import { streamRestore } from './restoreStream';
 import { loadBackupKey, saveBackupKey } from './keystore';
 import type { RestoreResult } from '../db/protocol';
 import { readPhotoFile, removeOrphans, writePhotoFile } from '../photos/store';
@@ -119,22 +120,25 @@ export async function deliverFile(file: File): Promise<'shared' | 'downloaded' |
  * file is valid (critical tests 9 and 10). The backup key from the file becomes this device's key.
  */
 export async function restoreBackupFile(db: Db, file: Blob, recoveryCode: string): Promise<RestoreResult> {
-  // Read the backup in 1 MB pieces (review finding 13). The database comes first in the file: it is validated and
-  // swapped in (crash-safe, with a safety copy) before any photo is written; photos then go straight to storage.
+  // Streamed (Removalist Phase 7): the file is read in 1 MB pieces and each photo goes to storage as soon as it is
+  // complete, one at a time. The database comes first in the file: it is validated and swapped in (crash-safe,
+  // with a safety copy) before any photo is written.
   const { header } = readHeader(new Uint8Array(await file.slice(0, 10 + 64 * 1024).arrayBuffer()));
   let result: RestoreResult | null = null;
   let byFile = new Map<string, Photo>();
-  await unpackStream(decryptBlob(file, recoveryCode, { maxSchema: SCHEMA_VERSION }), async (e) => {
-    if (e.name === 'db.sqlite') {
-      result = await db.restore(e.data);
+  await streamRestore(file, recoveryCode, SCHEMA_VERSION, {
+    onDatabase: async (bytes) => {
+      result = await db.restore(bytes);
       byFile = new Map((await db.allLivePhotos()).map((p) => [p.fileName, p]));
-      return;
-    }
-    const p = byFile.get(e.name);
-    if (!result || !p) return;
-    const blob = new Blob([new Uint8Array(e.data)], { type: p.mime });
-    await writePhotoFile(p.fileName, blob);
-    await writePhotoFile(p.thumbName, await makeThumb(blob)).catch(() => {});
+    },
+    onPhoto: async (name, bytes) => {
+      const p = byFile.get(name);
+      if (!p) return false;
+      const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: p.mime });
+      await writePhotoFile(p.fileName, blob);
+      await writePhotoFile(p.thumbName, await makeThumb(blob)).catch(() => {});
+      return true;
+    },
   });
   if (!result) throw new Error('This backup has no database in it');
   await removeOrphans(new Set([...byFile.values()].flatMap((p) => [p.fileName, p.thumbName])));
