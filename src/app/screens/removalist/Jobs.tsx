@@ -5,6 +5,8 @@ import { PiecesSection } from './Pieces';
 import { ChecksSection } from './LoadCheck';
 import { ConditionSection } from './Condition';
 import { VolumeSection } from './Volume';
+import { ShareSection } from './Share';
+import { CrewSwitch } from './Crew';
 import { useApp } from '../../context';
 import { navigate } from '../../router';
 import { Button, Field, Group, Icon, IconButton, Page, Row, inputClass } from '../../ui';
@@ -254,11 +256,8 @@ export function JobPage({ id }: { id: string }) {
       <ConditionSection job={job} />
       <VolumeSection job={job} />
 
-      <Group title={t('rm.job.sections')} footer={t('rm.section.soon')}>
-        {(['rm.section.share'] as const).map((k) => (
-          <Row key={k} title={t(k)} chevron={false} disabled aria-disabled="true" />
-        ))}
-      </Group>
+      <ShareSection job={job} />
+      <CrewSwitch job={job} />
 
       <div className="mt-8 flex flex-col items-center gap-2">
         {job.signed ? (

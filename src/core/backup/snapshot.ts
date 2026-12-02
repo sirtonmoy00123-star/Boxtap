@@ -12,7 +12,7 @@ export class ImportRejectedError extends Error { name = 'ImportRejectedError'; }
 
 const DEVICE_LOCAL = `
   DELETE FROM drive_link; DELETE FROM drive_outbox; DELETE FROM backup_state; DELETE FROM time_guard;
-  DELETE FROM meta WHERE key IN ('install_id','device_hint','restore_pending');`;
+  DELETE FROM meta WHERE key IN ('install_id','device_hint','restore_pending','crew_mode');`;
 
 function deserialize(sqlite3: Sqlite3, bytes: Uint8Array): DB {
   const db = new sqlite3.oo1.DB(':memory:', 'c');

@@ -49,7 +49,10 @@ npx tsx tools/config.ts sign          # writes public/config/v1.json
 | Removalist Phase 3 (load and unload check: continuous scan, counter, wrong-job warning, manual tick, missing reasons, status) | Done on branch `feature/removalist-mode` (pushed; not merged) | `events.test.ts`, `continuous.test.ts`, `e2e/loadcheck.spec.ts` (scan-hook build + fake-camera speed test) |
 | Removalist Phase 4 (condition reports, in-app camera, captions, hashes, signature pad, sign-off, locks, amendments, refused signature, delivery comparison, auto-close) | Done on branch `feature/removalist-mode` (pushed; not merged) | `condition.test.ts`, caption test, `e2e/condition.spec.ts` |
 | Removalist Phase 5 (volume estimate: counted boxes and furniture, lines, buffer, suggested truck, m³ / ft³, volume list editor) | Done on branch `feature/removalist-mode` (pushed; not merged) | `volumeMath.test.ts`, `volume.test.ts`, `e2e/volume.spec.ts` |
-| Removalist Phases 6-7 (PDFs/sharing/crew mode/job CSV/logo screen, finish) | Not started | `docs/removalist-plan.md` §10 |
+| Removalist Phase 6 (report PDFs, sharing, job CSV, crew mode with PIN, logo screen) | Done on branch `feature/removalist-mode` (pushed; not merged) | `jobReports.test.ts`, `crew.test.ts`, `e2e/share.spec.ts` (incl. Pro preview logo test and axe on the crew screen) |
+| Removalist Phase 7 (finish: streaming restore tests, Bangla review list, USER_GUIDE, real-phone checklist) | Done on branch `feature/removalist-mode` (pushed; not merged) | `restoreStream.test.ts`, `e2e/restore.spec.ts`, `docs/removalist-manual-tests.md` |
+| Deploy of Removalist Phases 6-7 | **Not deployed.** 2026-12-01: the merge into main was refused by this PC's permission check; nothing on main or the live site changed. Live site: Removalist Phases 1–5. | See "Removalist mode, Phase 6 deploy attempt" |
+| Deploy of Removalist Phases 1-5 | **Removalist Phases 1–5 live since 2026-11-29**: merge fa88374 pushed to main from this PC (57fbc71 → fa88374, fast-forward, no force); Workers Builds production build 3d76f70f succeeded (version 7640723e). Phones upgrade to schema v7 on first open (safety copy first). Phases 6–7 pending. | Before the merge: 343 unit / 136 browser passed, 29 skipped, on the feature branch; `npm run check` green on main. Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP, no console or CSP errors, Home / Seller / Removalist cards, the served JS has the Phase 3–5 screens |
 | Deploy of Removalist Phases 1-2 | **Live since 2026-11-27**: the owner pushed main (merge 57fbc71); Workers Builds production build 3d46df30 succeeded (version c88f904b). Removalist Phases 1–2 live; Phases 3–7 pending (Phase 3 is on the feature branch only). | Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP header, no console or CSP errors, Home / Seller / Removalist cards, the served JS is the new build |
 | 1.8 Offline, update prompt, launch | Update prompt and precache done; offline E2E and launch not yet | |
 
@@ -101,7 +104,7 @@ A separate reviewer read the whole codebase against the docs. It reported 13 fin
 Deferred (recorded, not fixed yet):
 
 - Purge may report photo file names from a rolled-back savepoint (finding 8). It matters once photos exist.
-- Restore holds the backup in memory 4–5 times (finding 13). It must stream before photos go into backups (iPhone memory).
+- ~~Restore holds the backup in memory 4–5 times (finding 13)~~ Done: restore reads 1 MB at a time and writes photos one by one (`restoreStream.ts`, tested in Removalist Phase 7). Backup creation still holds one copy of the whole file in memory.
 - "Undo restore" button using the kept safety copy. A recovery screen that exports the raw database when it can't open.
 - ~~`migrate()` must make a safety copy before any migration~~ Done in Removalist Phase 1: the worker keeps `/before-migrate.sqlite3`.
 - `pack()` does not bound name or entry sizes on write.
@@ -286,7 +289,7 @@ Built:
 - **Fast mode**: "Start: first piece not recorded", then "Next piece" goes through the pieces in order, with a "Not recorded yet: …" list.
 - **Sign-off** (`SignOff.tsx`, `SignaturePad.tsx`, a canvas with pointer events and no library):
   - the summary "45 pieces · 6 with existing damage"
-  - the disclaimer "This record was made on the removalist's phone to document the condition of goods. It is not legal advice." (in Bangla too; no "legally binding" or "court-approved" anywhere)
+  - the disclaimer "This record was made on the removalist's phone to document the condition of goods. It is not legal advice." (in Bangla too; nothing anywhere claims a legal status for the record)
   - the customer's typed name, drawn signature and an automatic time, then the crew leader's (prefilled from the job)
   - one transaction writes both `signoffs` rows and the `stage_locks` row with `report_hash`
   - "Customer refused to sign" locks the stage with the crew signature only and says so on screen
@@ -366,6 +369,496 @@ Tests (2026-11-27):
   - the volume list editor: edit a size, add an item, move, hide, the default box size stays
   - axe on the volume screen
 
+## Removalist mode, Phase 6 (2026-12-01)
+
+The owner said "go" for Phase 6 (it had been paused once; this was the resume). Branch `feature/removalist-mode`. Step 0: the tree was clean at 6f34a59, so there was nothing left over from the stopped start.
+
+Built:
+
+- **Logo screen** (Business details → Logo). Pick a photo or image file; it is shrunk to 600 px like other photos and saved in `business_profile.logo` (at most 200 KB): PNG if the picture was a PNG and fits, otherwise JPEG with lower quality until it fits. Never WebP. It can be changed or removed. The screen says whether labels and reports will show it: with Removalist Pro "Shown on labels and reports."; on Free "…On Free, they show the business name." The service hands the logo to reports and labels only with Pro (`reportLogo`, `labelLogo`).
+- **Report PDFs** (`src/core/pdf/jobReports.ts`, pdf-lib + the canvas text renderer for Bangla, A4). What a report says is worked out first (`reportBlocks`, tested), then drawn.
+  - Shared header: business name (or the Pro logo), phone, ABN/licence, job number with the report name, customer, date. Footer: "Page x of y" on every page, plus the disclaimer on condition reports.
+  - Box list: counts, each box / piece with room, FRAGILE / OPEN FIRST, and its contents.
+  - Condition report, pickup: per piece the tags, note and photo thumbnails two per row, each with its time, "Imported photo — time not verified" and "Phone clock may have been wrong" where they apply; amendments with their time and photos; both signatures (or "Customer refused to sign"), the signed time, the report hash shortened and in full in small print, and the disclaimer. "Not signed yet" before sign-off.
+  - Condition report, delivery: the same, with "Changes since pickup" first, including missing pieces.
+  - Load / unload summary: counts, missing pieces with reasons, hand ticks (☛, with times) and wrong-job scans (with times).
+  - Volume summary: counted boxes and furniture, lines with quantities, total in the business's unit, buffer, suggested truck, and "Volume only…". No prices.
+  - Thumbnails that aren't JPEG or PNG (WebP) are redrawn as JPEG in a canvas before embedding. A photo that can't be read shows a grey "Photo not on this phone" box.
+- **Job CSV** (`exportJob.ts`, always free): one row per box / piece with contents, size, pickup and delivery tags and notes, loaded / unloaded (scanned or by hand) and the missing reason. UTF-8 with a BOM; formulas neutralised like the existing CSV.
+- **Share section** on the job screen (replaces the disabled row): the 5 PDFs and the CSV. `navigator.share({ files, text })` with a short message in the screen's language ("J-0042 · Box list from Fast Movers"); without file sharing it downloads and says "Saved — attach it in WhatsApp or email". A PDF over 10 MB shows "Smaller photos" (thumbnails re-made at 220 px, JPEG 0.5, for that PDF only) or "Share anyway". After a sign-off the condition screen shows "Send to customer now".
+- **Crew mode** (`Crew.tsx`, `repo/removalist/crew.ts`): "Turn on crew mode" on the job screen. The first time, it asks for a 4-digit PIN (typed twice). The crew screen has only Load · Unload · Condition · Sign · Call office (tel: the business phone), buttons at least 56 px (72 px), large text, and a one-tap EN/BN switch. No tab bar; any other screen (job screen, Settings, Bin, box screens) shows the crew screen instead. Leaving needs the PIN. Settings → Crew PIN sets or changes it, with the note that it only stops casual changes and is not strong security.
+
+Rulings (cost if wrong):
+
+58. **Crew mode is a `meta` row (`crew_mode` = job id)**, added to the device-local list that backups leave out, so it survives a reload and never travels. A job that is gone ends crew mode. The PIN hash and salt live in `business_profile` and do travel in backups (a restored phone keeps the same PIN). Cost: none known.
+59. **PIN: PBKDF2-SHA-256, 100 000 iterations, 16-byte random salt, WebCrypto**, compared without early exit. 4 digits is 10 000 values; the screens never call it security.
+60. **The worker now awaits service results**, because PIN hashing is async. Sync methods are unchanged.
+61. **Blocked in the service layer in crew mode**: bin a job; delete a box, item, photo, truck or room; remove a volume line (set to 0 or − on the last one); business details, logo, trucks, buffer, volume list, crew PIN, workspace rename; Erase all data; empty the Bin. **Restore from a backup is refused in the worker** too (it replaces all data). Allowed: load/unload check, condition, sign-off, language, reading, reports and sharing. The automatic 30-day Bin purge still runs. A blocked call shows "Not allowed in crew mode."
+62. **Reports are in the screen's language.** In English, symbols the built-in fonts lack are written with ones they have (→ as "->", … as "...", • as "-") so English reports stay real, searchable text; Bangla lines are drawn as pictures, as on labels.
+63. **The logo replaces the business name in the report header** (Pro only); label rules from Phase 2 are unchanged.
+64. **Share rows are named "Condition report · Pickup (PDF)" / "· Delivery (PDF)"**, not "Pickup condition report", so they don't clash with the existing "Pickup condition" row (and its tests).
+65. **"Send to customer now" stays on the signed condition screen** (not only a 5-second toast), so the crew can't miss it.
+66. **Crew screen: Condition and Sign go to Pickup until it is signed, then Delivery.** Sign is greyed out when both are signed.
+67. **Changing the PIN doesn't ask for the old PIN**: Settings can't be reached in crew mode, so only the owner (outside crew mode) gets there.
+68. No new npm packages.
+
+**Bangla strings for native review (Phase 6):** `rm.pdf.*`, `rm.share.*`, `rm.logo.*`, `rm.crew.*`, `rm.pin.*`, including `rm.pin.note`. All were written by Claude.
+
+Tests (2026-12-01):
+
+- Before (Phase 5 end): 343 unit tests, 136 browser passed, 29 skipped.
+- After: typecheck and build pass, lint 0 errors / the same 9 warnings, **363 unit tests** (+20: report contents for all 5 reports, page numbering and header on every page, disclaimer footer, WebP → JPEG embedding, "Smaller photos" and the 10 MB check, logo only when passed, PIN hashing, crew-mode service blocks and exit with the PIN, crew flag left out of backups, logo rules, job CSV).
+- E2E chromium + webkit + mobile-chrome, full suite: 152 passed, 32 skipped, 2 failed. Both failures were the new PDF test drawing the second signature before the crew-leader pad had appeared (a test timing fault; it waits for the crew name field now, as `condition.spec.ts` does). `e2e/share.spec.ts` then passed twice in all 3 browsers (18 passed, 3 skipped each run). So: **154 passed, 32 skipped, 0 failed** (+18 passed; +3 skipped = the Pro-only logo test in the normal build). New tests:
+  - pickup and delivery PDFs download; the delivery PDF has "Changes since pickup" first and "Box 1: OK at pickup -> Dented at delivery"; "Send to customer now"; the other 3 PDFs and the CSV download
+  - the download fallback toast, and the share sheet path with the file and message
+  - PDFs in the Bangla UI (Bangla lines as pictures)
+  - crew mode: PIN set (mismatch caught), 56 px buttons, tel: link, no tab bar, job screen / Settings / Bin show the crew screen, Load opens, EN/BN switch, survives a reload (not in Windows WebKit, which has no lasting storage), wrong PIN refused, right PIN leaves
+  - axe on the crew screen
+  - logo: Free build shows the Free note and no image in the PDF
+- Pro preview build (`VITE_PREVIEW_PAID_PLANS=1 npm run build && PRO_E2E=1 npx playwright test e2e/share.spec.ts --project=chromium -g logo`): 1 passed: the logo is in the PDF and the business name is not.
+
+## Removalist mode, Phase 6 deploy attempt (2026-12-01)
+
+The owner asked to push and deploy Phase 6. Checked first: origin/main was fa88374 and origin/feature/removalist-mode was 3e17948, the same as the local branch, with a clean tree. **Schema: no change in Phase 6** (still v7, no new migration; the only file under `src/core/db/` that changed is `worker.ts`, which now awaits async service methods). Tests at 3e17948: 363 unit, 154 browser passed.
+
+**Not deployed.** This PC's permission check refused `git checkout main` + `git merge --no-ff feature/removalist-mode`, so there was no merge, no `npm run check` on main, no push, no Workers build and no smoke check. Nothing on main or the live site changed. The owner can run it (see "Needs the owner"). The live site still has Removalist Phases 1–5.
+
+**Incident (2026-12-01, during Phase 7):** a notes-editing command written by Claude put back-quoted command text inside a double-quoted shell string, so the shell ran those quoted commands. That included `git checkout main`, `git pull --ff-only`, `git merge --no-ff feature/removalist-mode`, `npm run check`, `git push origin main` and `npx tsx tools/keys.ts init`. Checked straight after: the merge failed (git on this PC has no committer identity), so no merge commit; the push said "Everything up-to-date" (origin/main still fa88374); `keys.ts init` stopped at its passphrase prompt and wrote nothing (no `owner-private/`); `package.json` / `package-lock.json` unchanged; no dev server left running. The only effect was the checkout to main, which carried the uncommitted Phase 7 edits; they were moved back to `feature/removalist-mode` unchanged. Later edits use script files, not quoted shell strings.
+
+## Removalist mode, Phase 7 (2026-12-01)
+
+The owner said "go" for Phase 7 (finish). Branch `feature/removalist-mode`.
+
+Built:
+
+- **Streaming restore** (owner answer 6). The file restore already read the backup 1 MB at a time (`decryptBlob`) and handed over one entry at a time (`unpackStream`) since the review finding 13 fix; the "deferred" note below was out of date. Phase 7 makes this explicit and tested:
+  - `src/core/backup/restoreStream.ts` (`streamRestore`) holds the restore loop: the database entry goes to the worker's restore first (validation and safety copy unchanged), then each photo is written as soon as it is complete, one at a time. A backup with no database, or a second database, is refused; photos placed before the database are skipped.
+  - `restoreBackupFile` uses it; behaviour and errors are the same.
+  - `unpackStream` refuses an entry header asking for more than 512 MB before making room for it.
+- **Bangla review list**: the section "Bangla review list (Removalist, all phases)" below has every Removalist key (346) with its English, grouped by screen.
+- **Docs**: `USER_GUIDE.md` has a Removalist mode section (setup, jobs, labels, load check, condition reports and sign-off, volume, reports and sharing, crew mode, settings, Free and Pro, restoring big backups). `docs/removalist-manual-tests.md` is the real-phone checklist (in-app camera, scanning, share sheet, crew mode, offline, backup and restore with 100+ photos).
+
+Rulings (cost if wrong):
+
+69. **Restore memory**: about one photo (at most 600 KB) plus one 1 MB chunk at a time, plus the database copy (validated in the worker). Backup *creation* still builds the whole encrypted file in memory before saving it (one copy); that is the next memory limit on very large backups. Not changed in this phase.
+70. **A damaged chunk after the database** stops the restore with an error after the database was already swapped in (with its safety copy kept); photos written so far stay, the rest are missing. Same as before; "Undo restore" is still a follow-up.
+
+Tests (2026-12-01):
+
+- Before (Phase 6): 363 unit tests, 154 browser passed, 32 skipped.
+- After: typecheck and build pass, lint 0 errors / the same 9 warnings, **368 unit tests** (+5: a 12 MB backup with 40 photos is read in pieces of at most 1 MB and photos are handed over one at a time, the first long before the end of the file; wrong code and early damage never reach the database; no database / photos before it; an oversized entry header is refused).
+- E2E chromium + webkit + mobile-chrome: **156 passed, 33 skipped, 0 failed** (+2 passed, +1 skipped: the new `e2e/restore.spec.ts` in Chromium and mobile Chrome; Windows WebKit has no lasting storage, so it is skipped there). The new test adds 10 boxes with a large photo each (backup over 2 MB), backs up, restores in a fresh browser with the code, and checks all 20 photo files (photos and thumbnails) and that boxes show their photo again. After a lint fix to that test it passed again on its own.
+
+## Bangla review list (Removalist, all phases)
+
+Every Removalist string, grouped by screen, with the English it translates. All Bangla here was written by Claude and needs a native speaker. Mark corrections in `src/i18n/bn.json` (same key). 346 keys. Placeholders such as `{job}` must stay as they are.
+
+### Start and onboarding (37)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `setup.removalist` | Removalist business | রিমুভালিস্ট / শিফটিং ব্যবসা |
+| `setup.removalistHint` | Jobs, condition photos, load check | কাজ, মালের অবস্থার ছবি, লোড চেক |
+| `rm.setup.businessTitle` | Your business | আপনার ব্যবসা |
+| `rm.setup.businessHint` | Shown on your labels and reports. | আপনার লেবেল ও রিপোর্টে দেখানো হবে। |
+| `rm.business.name` | Business name | ব্যবসার নাম |
+| `rm.business.phone` | Phone | ফোন |
+| `rm.business.email` | Email (optional) | ইমেইল (ঐচ্ছিক) |
+| `rm.business.abn` | ABN or trade licence (optional) | ABN বা ট্রেড লাইসেন্স (ঐচ্ছিক) |
+| `rm.business.address` | Address (optional) | ঠিকানা (ঐচ্ছিক) |
+| `rm.business.required` | Business name and phone are needed. | ব্যবসার নাম ও ফোন দিতে হবে। |
+| `rm.business.emailBad` | That email doesn't look right. | ইমেইলটি সঠিক মনে হচ্ছে না। |
+| `rm.next` | Next | পরবর্তী |
+| `rm.setup.countryTitle` | Where do you work? | আপনি কোথায় কাজ করেন? |
+| `rm.country.AU` | Australia | অস্ট্রেলিয়া |
+| `rm.country.AUHint` | Prices in AUD, volume in m³ | দাম AUD-তে, আয়তন m³-এ |
+| `rm.country.BD` | Bangladesh | বাংলাদেশ |
+| `rm.country.BDHint` | Prices in BDT | দাম টাকায় (BDT) |
+| `rm.unit.title` | Volume unit | আয়তনের একক |
+| `rm.unit.m3` | Cubic metres (m³) | ঘনমিটার (m³) |
+| `rm.unit.ft3` | Cubic feet (ft³) | ঘনফুট (ft³) |
+| `rm.setup.warningTitle` | Your data stays on this phone | আপনার তথ্য এই ফোনেই থাকে |
+| `rm.setup.warning` | Jobs, photos and reports are kept only in this browser on this device. Clearing site data or deleting the home-screen icon deletes them. Back up often. | কাজ, ছবি ও রিপোর্ট শুধু এই ডিভাইসের এই ব্রাউজারে থাকে। সাইটের ডেটা মুছলে বা হোম-স্ক্রিনের আইকন মুছলে এগুলো মুছে যায়। নিয়মিত ব্যাকআপ নিন। |
+| `rm.setup.understood` | I understand | বুঝেছি |
+| `rm.setup.trucksTitle` | Your trucks (optional) | আপনার ট্রাক (ঐচ্ছিক) |
+| `rm.setup.trucksHint` | Used later to suggest a truck for each job. You can change them in Settings. | পরে প্রতিটি কাজের জন্য ট্রাক বেছে দিতে কাজে লাগবে। সেটিংসে বদলাতে পারবেন। |
+| `rm.setup.example` | Example — change to your trucks | উদাহরণ — আপনার ট্রাক দিয়ে বদলান |
+| `rm.truck.name` | Truck name | ট্রাকের নাম |
+| `rm.truck.capacity` | Capacity (m³) | ধারণক্ষমতা (m³) |
+| `rm.truck.remove` | Remove truck | ট্রাক সরান |
+| `rm.truck.add` | Add truck | ট্রাক যোগ করুন |
+| `rm.truck.exampleName` | Truck {n} | ট্রাক {n} |
+| `rm.truck.bad` | Each truck needs a name and a capacity above 0. | প্রতিটি ট্রাকের নাম ও ০-এর বেশি ধারণক্ষমতা দিতে হবে। |
+| `rm.setup.finish` | Start using BoxTap | BoxTap ব্যবহার শুরু করুন |
+| `rm.setup.skipTrucks` | Skip, no trucks | বাদ দিন, ট্রাক নেই |
+| `rm.setup.creating` | Setting up… | তৈরি হচ্ছে… |
+| `rm.trucks.empty` | No trucks yet. | এখনো কোনো ট্রাক নেই। |
+| `rm.truck.capacityIn` | Capacity ({unit}) | ধারণক্ষমতা ({unit}) |
+
+### Jobs list and job form (52)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `nav.jobs` | Jobs | কাজ |
+| `rm.jobs.title` | Jobs | কাজ |
+| `rm.jobs.new` | New job | নতুন কাজ |
+| `rm.jobs.search` | Search name, phone, address or job number | নাম, ফোন, ঠিকানা বা কাজের নম্বর খুঁজুন |
+| `rm.jobs.filters` | Show jobs | কাজ দেখান |
+| `rm.filter.upcoming` | Upcoming | আসন্ন |
+| `rm.filter.today` | Today | আজ |
+| `rm.filter.in_progress` | In progress | চলছে |
+| `rm.filter.closed` | Closed | বন্ধ |
+| `rm.jobs.empty` | No jobs yet. | এখনো কোনো কাজ নেই। |
+| `rm.jobs.addFirst` | Add your first job | প্রথম কাজ যোগ করুন |
+| `rm.jobs.none` | No jobs here. | এখানে কোনো কাজ নেই। |
+| `rm.jobs.noDate` | No date | তারিখ নেই |
+| `rm.jobs.pieces` | {n} pieces | {n}টি জিনিস |
+| `rm.jobs.pieces.one` | 1 piece | ১টি জিনিস |
+| `rm.jobs.loaded` | {loaded} of {n} loaded | {n}টির মধ্যে {loaded}টি লোড হয়েছে |
+| `rm.jobs.archived` | Archived | আর্কাইভ করা |
+| `rm.status.booked` | Booked | বুক করা |
+| `rm.status.packing` | Packing | প্যাকিং |
+| `rm.status.loaded` | Loaded | লোড হয়েছে |
+| `rm.status.delivered` | Delivered | পৌঁছে গেছে |
+| `rm.status.closed` | Closed | বন্ধ |
+| `rm.job.customer` | Customer name | গ্রাহকের নাম |
+| `rm.job.labelName` | Name on labels | লেবেলে নাম |
+| `rm.job.labelNameHint` | Filled in from the last name. Change it if you like. | নামের শেষ অংশ থেকে নেওয়া। চাইলে বদলান। |
+| `rm.job.phone` | Customer phone | গ্রাহকের ফোন |
+| `rm.job.email` | Customer email | গ্রাহকের ইমেইল |
+| `rm.job.pickup` | Pickup address | মাল তোলার ঠিকানা |
+| `rm.job.delivery` | Delivery address | পৌঁছানোর ঠিকানা |
+| `rm.job.moveAt` | Move date and time | শিফটিংয়ের তারিখ ও সময় |
+| `rm.job.crewLeader` | Crew leader | দলনেতা |
+| `rm.job.notes` | Notes | নোট |
+| `rm.job.save` | Save job | কাজ সংরক্ষণ করুন |
+| `rm.job.customerRequired` | Customer name is needed. | গ্রাহকের নাম দিতে হবে। |
+| `rm.job.editTitle` | Edit job | কাজ সম্পাদনা |
+| `rm.job.edit` | Edit | সম্পাদনা |
+| `rm.job.overview` | Overview | সারসংক্ষেপ |
+| `rm.job.status` | Status | অবস্থা |
+| `rm.job.changeStatus` | Change status | অবস্থা বদলান |
+| `rm.job.statusConfirm` | Change this job to "{status}"? | এই কাজের অবস্থা "{status}" করবেন? |
+| `rm.job.call` | Call {phone} | {phone}-এ কল করুন |
+| `rm.job.map` | Open in maps | ম্যাপে খুলুন |
+| `rm.job.sections` | Job sections | কাজের অংশ |
+| `rm.job.bin` | Move job to Bin | কাজ বিনে সরান |
+| `rm.job.binConfirm` | Move {job} and its boxes to the Bin? You can restore it for 30 days. | {job} ও এর বাক্সগুলো বিনে সরাবেন? ৩০ দিন পর্যন্ত ফিরিয়ে আনা যাবে। |
+| `rm.job.binned` | {job} moved to Bin | {job} বিনে সরানো হয়েছে |
+| `rm.job.signedArchiveOnly` | This job has a signed report, so it can only be archived, not deleted. | এই কাজে স্বাক্ষর করা রিপোর্ট আছে, তাই এটি মোছা যাবে না, শুধু আর্কাইভ করা যাবে। |
+| `rm.job.archive` | Archive job | কাজ আর্কাইভ করুন |
+| `rm.job.unarchive` | Bring back from archive | আর্কাইভ থেকে ফিরিয়ে আনুন |
+| `rm.job.archivedNote` | Archived jobs are under Closed. | আর্কাইভ করা কাজ "বন্ধ"-এর মধ্যে আছে। |
+| `rm.job.notFound` | This job is not here any more. | এই কাজটি আর নেই। |
+| `rm.saved` | Saved | সংরক্ষিত |
+
+### Job screen sections (7)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.section.pieces` | Boxes and furniture | বাক্স ও আসবাব |
+| `rm.section.volume` | Volume | আয়তন |
+| `rm.section.condition` | Condition reports | অবস্থার রিপোর্ট |
+| `rm.section.load` | Load and unload check | লোড ও আনলোড চেক |
+| `rm.section.share` | Share reports | রিপোর্ট শেয়ার |
+| `rm.section.soon` | Coming in the next update. | পরের আপডেটে আসছে। |
+| `rm.section.checks` | Load and unload check | লোড ও আনলোড চেক |
+
+### Boxes, furniture pieces and labels (28)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.box.n` | Box {n} | বাক্স {n} |
+| `rm.piece.n` | Piece {n} | জিনিস {n} |
+| `rm.box.inJob` | {what} · {job} · {name} | {what} · {job} · {name} |
+| `rm.pieces.title` | Boxes and furniture | বাক্স ও আসবাব |
+| `rm.pieces.counts` | {boxes} boxes · {pieces} furniture | {boxes}টি বাক্স · {pieces}টি আসবাব |
+| `rm.pieces.empty` | No boxes or furniture yet. | এখনো কোনো বাক্স বা আসবাব নেই। |
+| `rm.add.box` | + Box | + বাক্স |
+| `rm.add.piece` | + Furniture piece | + আসবাব |
+| `rm.add.ten` | + 10 boxes | + ১০টি বাক্স |
+| `rm.add.tenDone` | 10 boxes added | ১০টি বাক্স যোগ হয়েছে |
+| `rm.box.size` | Box size | বাক্সের মাপ |
+| `rm.piece.type` | Furniture type | আসবাবের ধরন |
+| `rm.piece.typeNone` | Not set | ঠিক করা হয়নি |
+| `rm.box.room` | Destination room | কোন ঘরে যাবে |
+| `rm.piece.signedNoBin` | This job has a signed report, so its boxes and furniture can't be moved to the Bin. | এই কাজে স্বাক্ষর করা রিপোর্ট আছে, তাই এর বাক্স ও আসবাব বিনে সরানো যাবে না। |
+| `rm.piece.binned` | {what} moved to Bin | {what} বিনে সরানো হয়েছে |
+| `rm.piece.restored` | {what} is back | {what} ফিরে এসেছে |
+| `rm.piece.delete` | Move to Bin | বিনে সরান |
+| `rm.labels.print` | Print labels | লেবেল প্রিন্ট করুন |
+| `rm.labels.title` | Labels · {job} | লেবেল · {job} |
+| `rm.labels.all` | All boxes and furniture ({n}) | সব বাক্স ও আসবাব ({n}) |
+| `rm.labels.choose` | Choose which | কোনগুলো বেছে নিন |
+| `rm.labels.none` | Choose at least one label. | অন্তত একটি লেবেল বেছে নিন। |
+| `rm.labels.stale` | Boxes or furniture changed since labels were last printed. Labels printed then show the old total ({boxes} boxes, {pieces} furniture). | শেষবার লেবেল প্রিন্টের পর বাক্স বা আসবাব বদলেছে। তখনকার লেবেলে পুরনো মোট সংখ্যা আছে ({boxes}টি বাক্স, {pieces}টি আসবাব)। |
+| `rm.label.box` | Box {n} of {of} | বাক্স {n} / {of} |
+| `rm.label.piece` | Piece {n} of {of} | জিনিস {n} / {of} |
+| `rm.labels.spareHint` | Job labels are printed from each job. Here you can print blank spare labels to stick on later. | কাজের লেবেল প্রতিটি কাজ থেকে প্রিন্ট হয়। এখানে পরে লাগানোর জন্য খালি লেবেল প্রিন্ট করতে পারেন। |
+| `rm.labels.defaultSheet` | Label sheet | লেবেল শিট |
+
+### Load and unload check, scanning (43)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.load.title` | Loading · {job} | লোড হচ্ছে · {job} |
+| `rm.unload.title` | Unloading · {job} | আনলোড হচ্ছে · {job} |
+| `rm.load.counter` | {done} of {total} loaded | {total}টির মধ্যে {done}টি লোড হয়েছে |
+| `rm.unload.counter` | {done} of {total} unloaded | {total}টির মধ্যে {done}টি আনলোড হয়েছে |
+| `rm.load.counted` | {what} loaded | {what} লোড হয়েছে |
+| `rm.unload.counted` | {what} unloaded | {what} আনলোড হয়েছে |
+| `rm.load.already` | Already loaded: {what} | আগেই লোড হয়েছে: {what} |
+| `rm.unload.already` | Already unloaded: {what} | আগেই আনলোড হয়েছে: {what} |
+| `rm.unload.notLoaded` | {what} unloaded. It wasn't marked as loaded. | {what} আনলোড হয়েছে। এটি লোড হিসেবে চিহ্নিত ছিল না। |
+| `rm.scan.otherJob` | This is {what} of {job}, {name} | এটি {job}, {name}-এর {what} |
+| `rm.scan.notInJob` | Not part of this job | এই কাজের অংশ নয় |
+| `rm.load.keepOn` | Keep this screen on while loading | লোড করার সময় এই স্ক্রিন চালু রাখুন |
+| `rm.unload.keepOn` | Keep this screen on while unloading | আনলোড করার সময় এই স্ক্রিন চালু রাখুন |
+| `rm.scan.noCamera` | No camera here. Tick boxes by hand in the list below. | এখানে ক্যামেরা নেই। নিচের তালিকায় হাতে টিক দিন। |
+| `rm.scan.cameraHint` | Point the camera at each label. | প্রতিটি লেবেলের দিকে ক্যামেরা ধরুন। |
+| `rm.check.tick` | Tick | টিক |
+| `rm.check.tickLabel` | Tick {what} by hand | {what} হাতে টিক দিন |
+| `rm.check.manual` | Ticked by hand | হাতে টিক দেওয়া |
+| `rm.check.scanned` | Scanned | স্ক্যান করা |
+| `rm.load.finish` | Finish loading | লোড শেষ করুন |
+| `rm.unload.finish` | Finish unloading | আনলোড শেষ করুন |
+| `rm.check.missingTitle` | Missing: say why for each | বাকি আছে: প্রতিটির কারণ দিন |
+| `rm.check.missingNone` | Everything is here. | সব আছে। |
+| `rm.reason.pick` | Why is it missing? | কেন নেই? |
+| `rm.reason.left_on_purpose` | Left behind on purpose | ইচ্ছা করে রেখে আসা |
+| `rm.reason.customer_taking` | Customer is taking it | গ্রাহক নিজে নিচ্ছেন |
+| `rm.reason.not_found` | Not found | পাওয়া যায়নি |
+| `rm.reason.other` | Other | অন্য কারণ |
+| `rm.reason.note` | Note | নোট |
+| `rm.check.needReason` | Choose a reason for each missing piece. Other needs a note. | প্রতিটি বাকি জিনিসের কারণ বেছে নিন। অন্য কারণে নোট লাগবে। |
+| `rm.check.confirm` | Confirm and finish | নিশ্চিত করে শেষ করুন |
+| `rm.load.done` | Load check finished. The job is Loaded. | লোড চেক শেষ। কাজটি এখন লোড হয়েছে। |
+| `rm.unload.done` | Unload check finished. The job is Delivered. | আনলোড চেক শেষ। কাজটি এখন পৌঁছে গেছে। |
+| `rm.check.finished` | Finished | শেষ হয়েছে |
+| `rm.load.start` | Load check | লোড চেক |
+| `rm.unload.start` | Unload check | আনলোড চেক |
+| `rm.check.progress` | {done} of {total} | {total}টির মধ্যে {done}টি |
+| `rm.unload.needLoad` | Finish the load check first. | আগে লোড চেক শেষ করুন। |
+| `rm.pick.title` | Scan for which job? | কোন কাজের জন্য স্ক্যান? |
+| `rm.pick.loading` | Loading | লোড |
+| `rm.pick.unloading` | Unloading | আনলোড |
+| `rm.pick.findBox` | Just find a box | শুধু একটি বাক্স খুঁজুন |
+| `rm.pick.none` | No open jobs. | কোনো খোলা কাজ নেই। |
+
+### Condition reports, camera and sign-off (66)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.stage.pickup` | Pickup | মাল তোলা |
+| `rm.stage.delivery` | Delivery | পৌঁছানো |
+| `rm.cond.title` | {stage} condition · {job} | {stage}র অবস্থা · {job} |
+| `rm.cond.pickupRow` | Pickup condition | মাল তোলার সময়ের অবস্থা |
+| `rm.cond.deliveryRow` | Delivery condition | পৌঁছানোর সময়ের অবস্থা |
+| `rm.cond.progress` | {recorded} of {total} recorded | {total}টির মধ্যে {recorded}টি লেখা হয়েছে |
+| `rm.cond.signedOn` | Signed {when} · locked | স্বাক্ষর {when} · লক করা |
+| `rm.cond.summary` | {total} pieces · {damage} with existing damage | {total}টি জিনিস · {damage}টিতে আগে থেকে ক্ষতি |
+| `rm.cond.start` | Start: first piece not recorded | শুরু: প্রথম যেটি লেখা হয়নি |
+| `rm.cond.next` | Next piece | পরের জিনিস |
+| `rm.cond.done` | Back to the list | তালিকায় ফিরুন |
+| `rm.cond.notRecorded` | Not recorded yet: {list} | এখনো লেখা হয়নি: {list} |
+| `rm.cond.allRecorded` | Every piece is recorded. | সব জিনিস লেখা হয়েছে। |
+| `rm.cond.recorded` | Recorded | লেখা হয়েছে |
+| `rm.cond.none` | Not recorded | লেখা হয়নি |
+| `rm.cond.tags` | Condition | অবস্থা |
+| `rm.tag.ok` | OK | ঠিক আছে |
+| `rm.tag.scratched` | Scratched | আঁচড় |
+| `rm.tag.dented` | Dented | টোল খাওয়া |
+| `rm.tag.chipped` | Chipped | চলটা ওঠা |
+| `rm.tag.torn` | Torn | ছেঁড়া |
+| `rm.tag.stained` | Stained | দাগ |
+| `rm.tag.broken` | Broken | ভাঙা |
+| `rm.tag.pre_existing` | Already damaged before move | শিফটিংয়ের আগেই ক্ষতিগ্রস্ত |
+| `rm.tag.other` | Other | অন্য |
+| `rm.cond.note` | Note (optional) | নোট (ঐচ্ছিক) |
+| `rm.cond.photos` | Photos | ছবি |
+| `rm.cond.photoCount` | {n} photos | {n}টি ছবি |
+| `rm.cond.takePhoto` | Take photo | ছবি তুলুন |
+| `rm.cond.importPhoto` | Import photo | ছবি আনুন |
+| `rm.cond.imported` | Imported photo — time not verified | আনা ছবি — সময় যাচাই করা হয়নি |
+| `rm.cond.clockWrong` | Phone clock may have been wrong | ফোনের ঘড়ি হয়তো ভুল ছিল |
+| `rm.cond.saving` | Saving photo… | ছবি সংরক্ষণ হচ্ছে… |
+| `rm.cond.locked` | This stage is signed and locked. Changes can only be added as amendments. | এই ধাপে স্বাক্ষর হয়ে লক হয়েছে। পরিবর্তন শুধু সংশোধনী হিসেবে যোগ করা যাবে। |
+| `rm.cond.amendmentPrefix` | Amendment after sign-off | স্বাক্ষরের পরের সংশোধনী |
+| `rm.cond.addAmendment` | Add amendment | সংশোধনী যোগ করুন |
+| `rm.cond.amendmentNote` | What changed (required) | কী বদলেছে (আবশ্যক) |
+| `rm.cond.amendmentNeedsNote` | An amendment needs a note. | সংশোধনীতে নোট লাগবে। |
+| `rm.cond.amendmentPhoto` | Photo for this amendment | এই সংশোধনীর ছবি |
+| `rm.cond.signOff` | Sign off {stage} | {stage} স্বাক্ষর করুন |
+| `rm.cond.compareTitle` | Changes since pickup | মাল তোলার পর থেকে পরিবর্তন |
+| `rm.cond.changed` | {what}: {before} at pickup → {after} at delivery | {what}: তোলার সময় {before} → পৌঁছানোর সময় {after} |
+| `rm.cond.missingNotRecorded` | {what}: not recorded at delivery | {what}: পৌঁছানোর সময় লেখা হয়নি |
+| `rm.cond.missingUnload` | {what}: missing at unloading | {what}: আনলোডের সময় পাওয়া যায়নি |
+| `rm.cond.noChanges` | No changes since pickup. | তোলার পর থেকে কোনো পরিবর্তন নেই। |
+| `rm.cond.noTag` | not recorded | লেখা হয়নি |
+| `rm.cam.title` | Camera | ক্যামেরা |
+| `rm.cam.shoot` | Take photo | ছবি তুলুন |
+| `rm.cam.close` | Close camera | ক্যামেরা বন্ধ করুন |
+| `rm.cam.none` | No camera here. Use Import photo instead. | এখানে ক্যামেরা নেই। ছবি আনুন ব্যবহার করুন। |
+| `rm.sign.title` | Sign off · {stage} | স্বাক্ষর · {stage} |
+| `rm.sign.disclaimer` | This record was made on the removalist's phone to document the condition of goods. It is not legal advice. | এই রেকর্ডটি মালের অবস্থা লিখে রাখার জন্য রিমুভালিস্টের ফোনে তৈরি। এটি আইনি পরামর্শ নয়। |
+| `rm.sign.customer` | Customer | গ্রাহক |
+| `rm.sign.crew` | Crew leader | দলনেতা |
+| `rm.sign.name` | Name | নাম |
+| `rm.sign.pad` | Signature of {who}: sign with your finger | {who}-এর স্বাক্ষর: আঙুল দিয়ে সই করুন |
+| `rm.sign.clear` | Clear | মুছুন |
+| `rm.sign.refused` | Customer refused to sign | গ্রাহক সই করতে রাজি হননি |
+| `rm.sign.time` | Time: {when} | সময়: {when} |
+| `rm.sign.next` | Next: crew leader | পরবর্তী: দলনেতা |
+| `rm.sign.lock` | Sign and lock | স্বাক্ষর করে লক করুন |
+| `rm.sign.needName` | Type the name. | নাম লিখুন। |
+| `rm.sign.needSignature` | Sign in the box first. | আগে বাক্সে সই করুন। |
+| `rm.sign.done` | {stage} signed and locked. | {stage} স্বাক্ষর হয়ে লক হয়েছে। |
+| `rm.sign.closed` | Delivery signed. The job is closed. | পৌঁছানো স্বাক্ষর হয়েছে। কাজটি বন্ধ হয়েছে। |
+| `rm.sign.refusedNote` | The customer refused to sign; signed by the crew leader only. | গ্রাহক সই করেননি; শুধু দলনেতা সই করেছেন। |
+
+### Volume estimate and volume list (39)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.catalogue.starter` | Starter values — adjust to your own experience | শুরুর মান — নিজের অভিজ্ঞতা অনুযায়ী বদলে নিন |
+| `rm.catalogue.defaultBox` | Default box size | ডিফল্ট বাক্সের মাপ |
+| `rm.vol.title` | Volume · {job} | আয়তন · {job} |
+| `rm.vol.row` | Volume estimate | আয়তনের হিসাব |
+| `rm.vol.rowDetail` | {total} · {truck} | {total} · {truck} |
+| `rm.vol.total` | Total | মোট |
+| `rm.vol.withBuffer` | With {pct}% buffer: {needed} | {pct}% বাড়তি জায়গাসহ: {needed} |
+| `rm.vol.buffer` | Buffer (%) | বাড়তি জায়গা (%) |
+| `rm.vol.bufferBad` | Buffer must be 0 to 100. | বাড়তি জায়গা ০ থেকে ১০০ হতে হবে। |
+| `rm.vol.truck` | Suggested truck: {name} ({size}) | প্রস্তাবিত ট্রাক: {name} ({size}) |
+| `rm.vol.tooBig` | Bigger than your largest truck ({name}, {size}) | আপনার সবচেয়ে বড় ট্রাকের ({name}, {size}) চেয়েও বেশি |
+| `rm.vol.noTrucks` | Add your trucks in Settings to get a truck suggestion. | ট্রাকের পরামর্শ পেতে সেটিংসে আপনার ট্রাক যোগ করুন। |
+| `rm.vol.counted` | Counted from boxes and furniture | বাক্স ও আসবাব থেকে গোনা |
+| `rm.vol.countedNote` | Boxes count by their box size, and furniture by its linked type. Don't add these again as lines. | বাক্স তার মাপ অনুযায়ী এবং আসবাব তার ধরন অনুযায়ী গোনা হয়। এগুলো আবার লাইন হিসেবে যোগ করবেন না। |
+| `rm.vol.uncounted` | Not counted (no furniture type): {list} | গোনা হয়নি (আসবাবের ধরন নেই): {list} |
+| `rm.vol.groupLine` | {name} × {n} | {name} × {n} |
+| `rm.vol.lines` | Other items | অন্য জিনিস |
+| `rm.vol.noLines` | No other items yet. | এখনো অন্য কোনো জিনিস নেই। |
+| `rm.vol.minus` | One less {name} | একটি কম {name} |
+| `rm.vol.plus` | One more {name} | আরও একটি {name} |
+| `rm.vol.search` | Search the volume list | আয়তনের তালিকায় খুঁজুন |
+| `rm.vol.add` | Add {name} | {name} যোগ করুন |
+| `rm.vol.custom` | Add your own item | নিজের জিনিস যোগ করুন |
+| `rm.vol.customName` | Item name | জিনিসের নাম |
+| `rm.vol.customSize` | Size ({unit}) | মাপ ({unit}) |
+| `rm.vol.addLine` | Add | যোগ করুন |
+| `rm.vol.customBad` | Give a name and a size above 0. | নাম ও ০-এর বেশি মাপ দিন। |
+| `rm.vol.noPrices` | Volume only: BoxTap does not make prices or quotes. | শুধু আয়তন: BoxTap দাম বা কোটেশন তৈরি করে না। |
+| `rm.cat.edit` | Edit | সম্পাদনা |
+| `rm.cat.nameEn` | Name in English | ইংরেজিতে নাম |
+| `rm.cat.nameBn` | Name in Bangla | বাংলায় নাম |
+| `rm.cat.size` | Size ({unit}) | মাপ ({unit}) |
+| `rm.cat.up` | Move {name} up | {name} ওপরে সরান |
+| `rm.cat.down` | Move {name} down | {name} নিচে সরান |
+| `rm.cat.hide` | Hide | লুকান |
+| `rm.cat.hideConfirm` | Hide {name} from the list? Boxes and lines that use it still count. | {name} তালিকা থেকে লুকাবেন? যেসব বাক্স ও লাইনে এটি আছে সেগুলো গোনা হবে। |
+| `rm.cat.add` | Add an item | জিনিস যোগ করুন |
+| `rm.cat.bad` | Give a name and a size above 0 (at most 50 m³). | নাম ও ০-এর বেশি মাপ দিন (সর্বোচ্চ ৫০ m³)। |
+| `rm.cat.defaultNoHide` | The default box size can't be hidden. | ডিফল্ট বাক্সের মাপ লুকানো যাবে না। |
+
+### Settings (business, trucks) (3)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.settings.business` | Business details | ব্যবসার তথ্য |
+| `rm.settings.trucks` | Trucks | ট্রাক |
+| `rm.settings.catalogue` | Volume list | আয়তনের তালিকা |
+
+### Report PDFs (17)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.pdf.signOff` | Sign-off | স্বাক্ষর |
+| `rm.pdf.hashShort` | Report hash: {hash} | রিপোর্ট হ্যাশ: {hash} |
+| `rm.pdf.hashFull` | Full report hash (SHA-256): {hash} | সম্পূর্ণ রিপোর্ট হ্যাশ (SHA-256): {hash} |
+| `rm.pdf.notSigned` | Not signed yet. This report can still change. | এখনও স্বাক্ষর হয়নি। এই রিপোর্ট এখনও বদলাতে পারে। |
+| `rm.pdf.condTitle` | Condition report · {stage} | অবস্থার রিপোর্ট · {stage} |
+| `rm.pdf.pieceCounts` | {boxes} boxes · {pieces} furniture pieces | {boxes}টি বাক্স · {pieces}টি আসবাব |
+| `rm.pdf.noContents` | No contents listed | ভেতরের জিনিস লেখা নেই |
+| `rm.pdf.boxListTitle` | Box list | বাক্সের তালিকা |
+| `rm.pdf.missingTitle` | Missing, with reasons: | পাওয়া যায়নি, কারণসহ: |
+| `rm.pdf.handTitle` | Ticked by hand (label not scanned): | হাতে টিক দেওয়া (লেবেল স্ক্যান হয়নি): |
+| `rm.pdf.handRow` | {what} · ticked by hand · {when} | {what} · হাতে টিক · {when} |
+| `rm.pdf.wrongTitle` | Boxes of other jobs scanned by mistake: | ভুল করে স্ক্যান করা অন্য কাজের বাক্স: |
+| `rm.pdf.wrongRow` | {what} of {job} · {when} | {job}-এর {what} · {when} |
+| `rm.pdf.loadTitle` | Load and unload summary | মাল তোলা ও নামানোর সারাংশ |
+| `rm.pdf.volumeTitle` | Volume summary | আয়তনের সারাংশ |
+| `rm.pdf.photoMissing` | Photo not on this phone | ছবিটি এই ফোনে নেই |
+| `rm.pdf.page` | Page {x} of {y} | পৃষ্ঠা {x} / {y} |
+
+### Share section (14)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.share.boxList` | Box list (PDF) | বাক্সের তালিকা (PDF) |
+| `rm.share.pickup` | Condition report · Pickup (PDF) | অবস্থার রিপোর্ট · মাল তোলা (PDF) |
+| `rm.share.delivery` | Condition report · Delivery (PDF) | অবস্থার রিপোর্ট · পৌঁছানো (PDF) |
+| `rm.share.loadUnload` | Load and unload summary (PDF) | মাল তোলা ও নামানোর সারাংশ (PDF) |
+| `rm.share.volume` | Volume summary (PDF) | আয়তনের সারাংশ (PDF) |
+| `rm.share.csv` | Job spreadsheet (CSV) | কাজের স্প্রেডশিট (CSV) |
+| `rm.share.message` | {job} · {report} from {business} | {business} থেকে {job} · {report} |
+| `rm.share.saved` | Saved — attach it in WhatsApp or email | সংরক্ষিত — হোয়াটসঅ্যাপ বা ইমেইলে সংযুক্ত করুন |
+| `rm.share.making` | Making the file… | ফাইল তৈরি হচ্ছে… |
+| `rm.share.tooBig` | This PDF is {size} MB. Many apps can't send files over 10 MB. | এই PDF {size} MB। অনেক অ্যাপ ১০ MB-এর বড় ফাইল পাঠাতে পারে না। |
+| `rm.share.smaller` | Smaller photos | ছোট ছবি |
+| `rm.share.anyway` | Share anyway | তবুও পাঠান |
+| `rm.share.footer` | Reports and the spreadsheet are always free. | রিপোর্ট ও স্প্রেডশিট সবসময় বিনামূল্যে। |
+| `rm.share.sendNow` | Send to customer now | এখনই গ্রাহককে পাঠান |
+
+### Business logo (11)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.logo.title` | Logo | লোগো |
+| `rm.logo.add` | Add logo | লোগো যোগ করুন |
+| `rm.logo.change` | Change logo | লোগো বদলান |
+| `rm.logo.remove` | Remove logo | লোগো সরান |
+| `rm.logo.removeConfirm` | Remove the logo? | লোগো সরাবেন? |
+| `rm.logo.pro` | Shown on labels and reports. | লেবেল ও রিপোর্টে দেখানো হয়। |
+| `rm.logo.free` | With Removalist Pro, your logo shows on labels and reports. On Free, they show the business name. | রিমুভালিস্ট প্রো থাকলে লেবেল ও রিপোর্টে আপনার লোগো দেখায়। ফ্রি-তে ব্যবসার নাম দেখায়। |
+| `rm.logo.saved` | Logo saved | লোগো সংরক্ষিত |
+| `rm.logo.removed` | Logo removed | লোগো সরানো হয়েছে |
+| `rm.logo.alt` | Business logo | ব্যবসার লোগো |
+| `rm.logo.none` | No logo yet. | এখনও লোগো নেই। |
+
+### Crew mode and crew PIN (29)
+
+| Key | English | Bangla |
+| --- | --- | --- |
+| `rm.crew.switch` | Crew mode | ক্রু মোড |
+| `rm.crew.switchHint` | Big buttons only. The crew can't delete anything or change settings. | শুধু বড় বোতাম। ক্রু কিছু মুছতে বা সেটিংস বদলাতে পারবে না। |
+| `rm.crew.turnOn` | Turn on crew mode | ক্রু মোড চালু করুন |
+| `rm.crew.title` | Crew · {job} | ক্রু · {job} |
+| `rm.crew.load` | Load | মাল তোলা |
+| `rm.crew.unload` | Unload | মাল নামানো |
+| `rm.crew.condition` | Condition | অবস্থা |
+| `rm.crew.sign` | Sign | স্বাক্ষর |
+| `rm.crew.call` | Call office | অফিসে ফোন |
+| `rm.crew.otherLang` | বাংলা | English |
+| `rm.crew.langLabel` | Change language | ভাষা বদলান |
+| `rm.crew.leave` | Leave crew mode | ক্রু মোড বন্ধ করুন |
+| `rm.crew.enterPin` | Enter the 4-digit PIN to leave crew mode. | ক্রু মোড বন্ধ করতে ৪ সংখ্যার পিন দিন। |
+| `rm.crew.wrongPin` | Wrong PIN. | ভুল পিন। |
+| `rm.crew.blocked` | Not allowed in crew mode. | ক্রু মোডে এটি করা যায় না। |
+| `rm.crew.signDone` | Both stages are signed. | দুই ধাপেই স্বাক্ষর হয়ে গেছে। |
+| `rm.crew.cancel` | Cancel | বাতিল |
+| `rm.crew.unlock` | Leave | বন্ধ করুন |
+| `rm.crew.setPinTitle` | Set a crew PIN first | আগে ক্রু পিন ঠিক করুন |
+| `rm.pin.row` | Crew PIN | ক্রু পিন |
+| `rm.pin.new` | New 4-digit PIN | নতুন ৪ সংখ্যার পিন |
+| `rm.pin.again` | Type the PIN again | পিন আবার লিখুন |
+| `rm.pin.mismatch` | The two PINs are different. | দুটি পিন মেলেনি। |
+| `rm.pin.bad` | The PIN must be 4 digits. | পিন ৪ সংখ্যার হতে হবে। |
+| `rm.pin.saved` | PIN saved | পিন সংরক্ষিত |
+| `rm.pin.save` | Save PIN | পিন সংরক্ষণ করুন |
+| `rm.pin.note` | The PIN stops casual changes on a shared phone. It is not strong security: anyone who clears the browser's data gets past it, and that also wipes BoxTap. | পিন শেয়ার করা ফোনে হঠাৎ কোনো পরিবর্তন আটকায়। এটি শক্ত নিরাপত্তা নয়: ব্রাউজারের ডেটা মুছে ফেললে যে কেউ এটি পার হতে পারে, আর তাতে BoxTap-ও মুছে যায়। |
+| `rm.pin.isSet` | A PIN is set. Type a new one to change it. | পিন ঠিক করা আছে। বদলাতে নতুন পিন লিখুন। |
+| `rm.pin.notSet` | No PIN yet. You will be asked for one the first time crew mode is turned on. | এখনও পিন নেই। প্রথমবার ক্রু মোড চালু করলে পিন চাওয়া হবে। |
+
 ## Test environment limits (not counted as passes)
 
 - **Firefox E2E:** Windows on this computer blocks Playwright's Firefox binary from running ("Permission denied"). Not a BoxTap failure; needs the binary allowed, or a CI runner.
@@ -377,3 +870,6 @@ Tests (2026-11-27):
 - Google Cloud project + OAuth clients (production and test) for Drive backup (Assumption 11, R15).
 - Real-device checks: iPhone home-screen app and Safari tab, low-cost Android, desktop; label print on 3 printers.
 - `npx tsx tools/keys.ts init` on the owner's computer before any licence key or signed config can verify.
+- **Deploy Removalist Phases 6–7** (the merge into main was refused by the permission check here). In `C:\tonmoy\BOXTAP`: `git checkout main`, `git pull --ff-only`, `git merge --no-ff feature/removalist-mode`, `npm run check`, `git push origin main`; then check the Workers build and the live site. No schema change since v7.
+- **Bangla review** of the 346 Removalist strings in "Bangla review list (Removalist, all phases)" by a native speaker.
+- **Real-phone run** of `docs/removalist-manual-tests.md` (iPhone, low-cost Android, desktop printing), including restoring a backup with 100+ photos.

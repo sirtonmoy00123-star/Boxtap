@@ -124,6 +124,22 @@ export function getBusinessLogo(ctx: Ctx, workspaceId: string): { bytes: Uint8Ar
   return r ? { bytes: r.logo as Uint8Array, mime: r.logo_mime as 'image/png' | 'image/jpeg' } : null;
 }
 
+export const MAX_LOGO_BYTES = 200_000;
+
+/** Adds or replaces the logo (PNG or JPEG, already shrunk in the browser, at most 200 KB). */
+export function setBusinessLogo(ctx: Ctx, workspaceId: string, bytes: Uint8Array, mime: string): void {
+  if (mime !== 'image/png' && mime !== 'image/jpeg') throw new RangeError('logo must be PNG or JPEG');
+  if (!(bytes instanceof Uint8Array) || bytes.length < 8 || bytes.length > MAX_LOGO_BYTES) throw new RangeError('logo must be at most 200 KB');
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const jpg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  if ((mime === 'image/png' && !png) || (mime === 'image/jpeg' && !jpg)) throw new RangeError('logo file does not match its type');
+  write(ctx, () => ctx.db.exec({ sql: `UPDATE business_profile SET logo=?, logo_mime=?, updated_at=? WHERE workspace_id=?`, bind: [bytes, mime, ctx.now(), workspaceId] }));
+}
+
+export function removeBusinessLogo(ctx: Ctx, workspaceId: string): void {
+  write(ctx, () => ctx.db.exec({ sql: `UPDATE business_profile SET logo=NULL, logo_mime=NULL, updated_at=? WHERE workspace_id=?`, bind: [ctx.now(), workspaceId] }));
+}
+
 // Trucks ---------------------------------------------------------------------------------------------
 
 export function listTrucks(ctx: Ctx, workspaceId: string): Truck[] {

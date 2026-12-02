@@ -118,3 +118,44 @@ export async function processPhoto(file: Blob, opts: { caption?: string } = {}):
   const sha = new Uint8Array(await crypto.subtle.digest('SHA-256', await full.arrayBuffer()));
   return { full, thumb, mime: full.type === 'image/webp' ? 'image/webp' : 'image/jpeg', sha256: bytesToHex(sha) };
 }
+
+export const LOGO_WIDTH = 600;
+export const MAX_LOGO_BYTES = 200_000;
+
+/**
+ * Business logo (Removalist Phase 6): shrunk to 600 px like other photos, then PNG (keeps a clear background) if
+ * the picture was a PNG and fits, else JPEG with lower quality until it is at most 200 KB. Never WebP: the PDFs
+ * embed only PNG and JPEG.
+ */
+export async function processLogo(file: Blob): Promise<{ bytes: Uint8Array; mime: 'image/png' | 'image/jpeg' }> {
+  const bmp = await bitmapAtWidth(file, LOGO_WIDTH);
+  const draw = (type: 'image/png' | 'image/jpeg', quality?: number): Promise<Blob> => {
+    if (typeof OffscreenCanvas !== 'undefined') {
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext('2d')!;
+      if (type === 'image/jpeg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, bmp.width, bmp.height); }
+      g.drawImage(bmp, 0, 0);
+      return c.convertToBlob({ type, quality });
+    }
+    const c = document.createElement('canvas');
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const g = c.getContext('2d')!;
+    if (type === 'image/jpeg') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, bmp.width, bmp.height); }
+    g.drawImage(bmp, 0, 0);
+    return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('could not encode logo'))), type, quality));
+  };
+  try {
+    if (file.type === 'image/png') {
+      const png = await draw('image/png');
+      if (png.size <= MAX_LOGO_BYTES) return { bytes: new Uint8Array(await png.arrayBuffer()), mime: 'image/png' };
+    }
+    for (const q of [0.85, 0.7, 0.55, 0.4]) {
+      const jpg = await draw('image/jpeg', q);
+      if (jpg.size <= MAX_LOGO_BYTES) return { bytes: new Uint8Array(await jpg.arrayBuffer()), mime: 'image/jpeg' };
+    }
+  } finally {
+    bmp.close();
+  }
+  throw new Error('This logo is too large to save. Try another picture.');
+}

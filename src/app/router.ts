@@ -28,6 +28,8 @@ export type Route =
   | { name: 'conditionStage'; id: string; stage: 'pickup' | 'delivery' }
   | { name: 'conditionPiece'; id: string; stage: 'pickup' | 'delivery'; boxId: string }
   | { name: 'signOff'; id: string; stage: 'pickup' | 'delivery' }
+  | { name: 'crew'; id: string }
+  | { name: 'crewPin' }
   | { name: 'business' }
   | { name: 'trucks' }
   | { name: 'volumeCatalogue' }
@@ -66,6 +68,9 @@ export function parseRoute(path: string): Route {
     if (jm[2] === '/volume') return { name: 'jobVolume', id: jm[1]! };
     return { name: 'job', id: jm[1]! };
   }
+  const cr = /^\/job\/([0-9a-f-]{36})\/crew$/i.exec(path);
+  if (cr) return { name: 'crew', id: cr[1]! };
+  if (path === '/crew-pin') return { name: 'crewPin' };
   if (path === '/business') return { name: 'business' };
   if (path === '/trucks') return { name: 'trucks' };
   if (path === '/volume-catalogue') return { name: 'volumeCatalogue' };

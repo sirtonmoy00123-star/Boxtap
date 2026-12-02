@@ -28,6 +28,7 @@ import { LoadCheckPage, ScanJobPicker } from './screens/removalist/LoadCheck';
 import { ConditionPiecePage, ConditionStagePage } from './screens/removalist/Condition';
 import { SignOffPage } from './screens/removalist/SignOff';
 import { VolumePage } from './screens/removalist/Volume';
+import { CrewPage, CrewPinPage } from './screens/removalist/Crew';
 import { startSchedule } from '../core/drive/browserSync';
 import { adoptRedirectToken } from '../core/drive/googleAuth';
 import { removeOrphans, removePhotoFile } from '../core/photos/store';
@@ -48,6 +49,7 @@ export function App() {
   const [workspace, setWorkspaceState] = useState<Workspace | null>(null);
   const [storage, setStorage] = useState<StorageStatus | null>(null);
   const [upgrade, setUpgrade] = useState<string | null>(null);
+  const [crew, setCrew] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; action?: ToastAction; id: number } | null>(null);
   const lockRef = useRef<TabLock | null>(null);
   const toastRef = useRef<((m: string) => void) | null>(null);
@@ -61,7 +63,11 @@ export function App() {
     });
     const workspaces = await db.listWorkspaces();
     const saved = localStorage.getItem(WS_KEY);
-    setWorkspaceState(workspaces.find((w) => w.id === saved) ?? workspaces[0] ?? null);
+    // Crew mode survives a reload (Phase 6): open the crew job's business.
+    const crewJob = await db.crewModeJob();
+    const crewWs = crewJob ? (await db.getJob(crewJob))?.workspaceId : undefined;
+    setCrew(crewJob);
+    setWorkspaceState(workspaces.find((w) => w.id === (crewWs ?? saved)) ?? workspaces[0] ?? null);
     setBoot({ s: 'ready', db, workspaces });
     // Daily self-checks (DATABASE_SCHEMA §5): integrity, ledger totals, bin purge, orphan photo files.
     void db.dailyCheck()
@@ -139,6 +145,7 @@ export function App() {
     const onError = (e: PromiseRejectionEvent) => {
       const msg = (e.reason as Error)?.message ?? String(e.reason);
       console.error(e.reason);
+      if ((e.reason as Error)?.name === 'CrewModeError') { toastRef.current?.(t('rm.crew.blocked')); return; }
       toastRef.current?.(t('error.unexpected', { msg }));
     };
     window.addEventListener('unhandledrejection', onError);
@@ -186,10 +193,16 @@ export function App() {
       if (w) localStorage.setItem(WS_KEY, w.id); else localStorage.removeItem(WS_KEY);
     },
     showUpgrade: setUpgrade,
+    crew, setCrew,
   };
 
+  // Crew mode: only the crew screen and the job's load check, condition and sign-off. Anything else shows the crew screen.
+  const crewAllowed = crew != null && (['crew', 'loadCheck', 'conditionStage', 'conditionPiece', 'signOff'] as const).some((n) => route.name === n)
+    && 'id' in route && route.id === crew;
   let screen;
-  if (!workspace) screen = route.name === 'label' ? <NoDataLabel /> : <Start />;
+  if (crew && workspace && !crewAllowed) screen = <CrewPage id={crew} />;
+  else if (route.name === 'crew') screen = <CrewPage id={route.id} />;
+  else if (!workspace) screen = route.name === 'label' ? <NoDataLabel /> : <Start />;
   else if (route.name === 'box') screen = <BoxPage id={route.id} />;
   else if (route.name === 'item') screen = <ItemPage id={route.id} />;
   else if (route.name === 'low') screen = <LowStockPage />;
@@ -215,6 +228,7 @@ export function App() {
   else if (route.name === 'conditionStage') screen = <ConditionStagePage key={`${route.id}-${route.stage}`} id={route.id} stage={route.stage} />;
   else if (route.name === 'conditionPiece') screen = <ConditionPiecePage key={`${route.id}-${route.stage}-${route.boxId}`} id={route.id} stage={route.stage} boxId={route.boxId} />;
   else if (route.name === 'signOff') screen = <SignOffPage key={`${route.id}-${route.stage}`} id={route.id} stage={route.stage} />;
+  else if (route.name === 'crewPin') screen = <CrewPinPage />;
   else if (route.name === 'business') screen = <BusinessPage />;
   else if (route.name === 'trucks') screen = <TrucksPage />;
   else if (route.name === 'volumeCatalogue') screen = <VolumeCataloguePage />;
@@ -237,7 +251,7 @@ export function App() {
     { id: 'settings', label: t('nav.settings'), icon: SettingsIcon, onClick: () => navigate('/settings') },
   ];
   const topLevel = ['home', 'rooms', 'booked', 'settings'];
-  const showTabs = !!workspace && topLevel.includes(route.name) && !(route.name === 'rooms' && (seller || removalist)) && !(route.name === 'booked' && !seller);
+  const showTabs = !crew && !!workspace && topLevel.includes(route.name) && !(route.name === 'rooms' && (seller || removalist)) && !(route.name === 'booked' && !seller);
 
   return (
     <AppContext.Provider value={state}>
