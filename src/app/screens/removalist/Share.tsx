@@ -88,11 +88,15 @@ function TooBigPanel({ s }: { s: ReturnType<typeof useShare> }) {
 export function ShareSection({ job }: { job: JobRow }) {
   const { t } = useApp();
   const s = useShare();
+  // Usability item 10: the six report rows fold into one "Reports" row until it is tapped.
+  const [open, setOpen] = useState(false);
   const kinds: (ReportKind | 'csv')[] = ['boxList', 'pickup', 'delivery', 'loadUnload', 'volume', 'csv'];
   return (
     <>
       <Group title={t('rm.section.share')} footer={s.busy ? t('rm.share.making') : t('rm.share.footer')} label={t('rm.section.share')}>
-        {kinds.map((k) => (
+        <Row title={t('rm.share.reports')} detail={open ? undefined : t('rm.share.reportsHint')} aria-expanded={open}
+          lead={<Icon as={FileText} size={20} className="text-accent" />} onClick={() => setOpen(!open)} />
+        {open && kinds.map((k) => (
           <Row key={k} title={t(ROW_KEY[k])} disabled={s.busy} lead={<Icon as={k === 'csv' ? FileSpreadsheet : FileText} size={20} className="text-accent" />}
             onClick={() => void s.share(job.id, k)} />
         ))}

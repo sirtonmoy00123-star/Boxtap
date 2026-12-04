@@ -65,7 +65,8 @@ export async function createBackupFile(db: Db): Promise<File> {
   const { keyId, wrapped } = JSON.parse(stored) as StoredWrapped;
   if (keyId !== key.keyId) throw new Error('Backup key mismatch on this device');
   const snapshot = await db.exportSnapshot();
-  const photos = await db.allLivePhotos();
+  // Binned photos too (audit A1): a box restored from the Bin after a restore keeps its photos.
+  const photos = await db.allPhotos();
   // Full-size photos go in the file; thumbnails are rebuilt on restore. Photos are read one at a time.
   async function* entries(): AsyncGenerator<Entry> {
     const included: { id: string; file: string; sha256: string | null }[] = [];
@@ -129,7 +130,7 @@ export async function restoreBackupFile(db: Db, file: Blob, recoveryCode: string
   await streamRestore(file, recoveryCode, SCHEMA_VERSION, {
     onDatabase: async (bytes) => {
       result = await db.restore(bytes);
-      byFile = new Map((await db.allLivePhotos()).map((p) => [p.fileName, p]));
+      byFile = new Map((await db.allPhotos()).map((p) => [p.fileName, p]));
     },
     onPhoto: async (name, bytes) => {
       const p = byFile.get(name);

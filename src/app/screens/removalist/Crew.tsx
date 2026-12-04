@@ -92,7 +92,9 @@ export function CrewPage({ id }: { id: string }) {
   const [leaving, setLeaving] = useState(false);
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [counts, setCounts] = useState<{ load: { done: number; total: number }; unload: { done: number; total: number } } | null>(null);
   useEffect(() => {
+    void db.checkCounts(id).then(setCounts);
     if (location.pathname !== `/job/${id}/crew`) history.replaceState(null, '', `/job/${id}/crew`);
     void db.getJob(id).then((j) => setJob(j ?? null));
     void Promise.all([db.stageSummary(id, 'pickup'), db.stageSummary(id, 'delivery')])
@@ -101,6 +103,8 @@ export function CrewPage({ id }: { id: string }) {
   }, [db, id, workspace]);
   if (!job || !locks) return null;
   const stage = locks.pickup ? 'delivery' : 'pickup';
+  const loadDone = !!counts && counts.load.total > 0 && counts.load.done >= counts.load.total;
+  const progress = (c?: { done: number; total: number }) => (c && c.total > 0 ? ` · ${t('rm.crew.progress', { done: num(c.done), total: num(c.total) })}` : '');
   const switchLang = async () => {
     const next = lang === 'en' ? 'bn' : 'en';
     await db.setWorkspaceLanguage(workspace!.id, next);
@@ -123,14 +127,30 @@ export function CrewPage({ id }: { id: string }) {
         <Icon as={Languages} size={24} /><span lang={lang === 'en' ? 'bn' : 'en'}>{t('rm.crew.otherLang')}</span><span className="sr-only"> · {t('rm.crew.langLabel')}</span></button>}>
       <p className="pt-2 text-title2 text-text" data-testid="crew-customer">{job.customerName}</p>
       <nav aria-label={t('rm.crew.switch')} className="mt-4 flex flex-col gap-3" data-testid="crew-actions">
-        <button type="button" className={`${BIG} bg-accent-fill text-on-accent`} onClick={() => navigate(`/job/${id}/check/load`)}>
-          <Icon as={PackageCheck} size={32} />{t('rm.crew.load')}</button>
-        <button type="button" className={`${BIG} bg-accent-fill text-on-accent`} onClick={() => navigate(`/job/${id}/check/unload`)}>
-          <Icon as={PackageOpen} size={32} />{t('rm.crew.unload')}</button>
-        <button type="button" className={`${BIG} bg-accent-fill text-on-accent`} onClick={() => navigate(`/job/${id}/condition/${stage}`)}>
-          <Icon as={ClipboardCheck} size={32} />{t('rm.crew.condition')} · {t(stage === 'pickup' ? 'rm.stage.pickup' : 'rm.stage.delivery')}</button>
-        <button type="button" className={`${BIG} bg-accent-fill text-on-accent`} disabled={locks.pickup && locks.delivery} onClick={() => navigate(`/job/${id}/sign/${stage}`)}>
-          <Icon as={PenLine} size={32} />{t('rm.crew.sign')} · {t(stage === 'pickup' ? 'rm.stage.pickup' : 'rm.stage.delivery')}</button>
+        {/* Usability item 17: buttons in the order the work happens, with how far along each count is. */}
+        {(() => {
+          const condition = (
+            <button key="condition" type="button" className={`${BIG} bg-accent-fill text-on-accent`} onClick={() => navigate(`/job/${id}/condition/${stage}`)}>
+              <Icon as={ClipboardCheck} size={32} />{t('rm.crew.condition')} · {t(stage === 'pickup' ? 'rm.stage.pickup' : 'rm.stage.delivery')}</button>
+          );
+          const sign = (
+            <button key="sign" type="button" className={`${BIG} bg-accent-fill text-on-accent`} disabled={locks.pickup && locks.delivery} onClick={() => navigate(`/job/${id}/sign/${stage}`)}>
+              <Icon as={PenLine} size={32} />{t('rm.crew.sign')} · {t(stage === 'pickup' ? 'rm.stage.pickup' : 'rm.stage.delivery')}</button>
+          );
+          const load = (
+            <button key="load" type="button" className={`${BIG} bg-accent-fill text-on-accent`} onClick={() => navigate(`/job/${id}/check/load`)}>
+              <Icon as={PackageCheck} size={32} />{t('rm.crew.load')}{progress(counts?.load)}</button>
+          );
+          // Unload stays tappable (a box can be left behind), but looks secondary and says why until loading is done.
+          const unload = (
+            <div key="unload">
+              <button type="button" className={`${BIG} w-full ${loadDone ? 'bg-accent-fill text-on-accent' : 'border-2 border-separator bg-surface text-text-2'}`} onClick={() => navigate(`/job/${id}/check/unload`)}>
+                <Icon as={PackageOpen} size={32} />{t('rm.crew.unload')}{progress(counts?.unload)}</button>
+              {!loadDone && <p className="px-1 pt-1 text-subhead text-text-2">{t('rm.crew.loadFirst')}</p>}
+            </div>
+          );
+          return locks.pickup ? [load, unload, condition, sign] : [condition, sign, load, unload];
+        })()}
         {locks.pickup && locks.delivery && <p className="px-1 text-body text-text">{t('rm.crew.signDone')}</p>}
         {phone && (
           <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className={`${BIG} border-2 border-accent bg-surface text-text`}>

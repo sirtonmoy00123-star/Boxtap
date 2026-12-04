@@ -181,9 +181,11 @@ export function TabBar({ tabs, current, label, scanLabel, onScan }: { tabs: Tab[
           })}
         </ul>
       </nav>
+      {/* A pill with the word "Scan" (usability review item 21): first-time users didn't know what the round icon did. */}
       <button type="button" aria-label={scanLabel} onClick={onScan}
-        className="fixed bottom-[calc(3rem+12px+env(safe-area-inset-bottom))] left-1/2 z-40 grid h-14 w-14 -translate-x-1/2 place-items-center rounded-full bg-accent-fill text-on-accent shadow-lg active:opacity-80 lg:bottom-[calc(24px+env(safe-area-inset-bottom))] lg:left-auto lg:right-6 lg:translate-x-0">
-        <Icon as={ScanLine} size={28} />
+        className="fixed bottom-[calc(3rem+12px+env(safe-area-inset-bottom))] left-1/2 z-40 flex h-14 -translate-x-1/2 items-center gap-2 rounded-full bg-accent-fill pl-5 pr-6 text-headline text-on-accent shadow-lg active:opacity-80 lg:bottom-[calc(24px+env(safe-area-inset-bottom))] lg:left-auto lg:right-6 lg:translate-x-0">
+        <Icon as={ScanLine} size={26} />
+        <span aria-hidden="true">{scanLabel}</span>
       </button>
     </>
   );
@@ -199,5 +201,33 @@ export function Sheet({ labelledBy, children, onClose }: { labelledBy: string; c
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * A small sheet that asks for one line of text (room name and the like). Replaces the browser's prompt(), which
+ * looks foreign on phones and can't be styled or translated (usability review item 6).
+ */
+export function TextSheet({ title, label, initial = '', saveLabel, cancelLabel, maxLength = 80, onSave, onClose }: {
+  title: string; label: string; initial?: string; saveLabel: string; cancelLabel: string; maxLength?: number;
+  onSave: (value: string) => unknown; onClose: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const submit = async () => {
+    const v = value.trim();
+    if (!v) return;
+    await onSave(v);
+  };
+  return (
+    <Sheet labelledBy="text-sheet-title" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <h2 id="text-sheet-title" className="text-title2 font-semibold">{title}</h2>
+        <Field label={label}>
+          <input className={inputClass} value={value} maxLength={maxLength} autoFocus onChange={(e) => setValue(e.target.value)} />
+        </Field>
+        <Button type="submit" className="mt-2 w-full" disabled={!value.trim()}>{saveLabel}</Button>
+        <Button variant="ghost" className="mt-1 w-full" onClick={onClose}>{cancelLabel}</Button>
+      </form>
+    </Sheet>
   );
 }

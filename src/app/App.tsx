@@ -6,7 +6,8 @@ import { requestPersistence, storageStatus, type StorageStatus } from '../core/p
 import type { Workspace } from '../core/repo';
 import { AppContext, makeDate, makeNum, makeT, type AppState, type ToastAction } from './context';
 import { navigate, useRoute } from './router';
-import { Banner, Button, TabBar, type Tab } from './ui';
+import { Banner, BannerAction, Button, TabBar, type Tab } from './ui';
+import { InstallGuide } from './screens/Install';
 import { Bookmark, DoorOpen, Package, Settings as SettingsIcon, Truck } from 'lucide-react';
 import { platform } from '../core/pwa/install';
 import { RoomPage, RoomsPage } from './screens/Rooms';
@@ -50,6 +51,7 @@ export function App() {
   const [storage, setStorage] = useState<StorageStatus | null>(null);
   const [upgrade, setUpgrade] = useState<string | null>(null);
   const [crew, setCrew] = useState<string | null>(null);
+  const [installGuide, setInstallGuide] = useState(false);
   const [toastMsg, setToastMsg] = useState<{ msg: string; action?: ToastAction; id: number } | null>(null);
   const lockRef = useRef<TabLock | null>(null);
   const toastRef = useRef<((m: string) => void) | null>(null);
@@ -257,7 +259,11 @@ export function App() {
     <AppContext.Provider value={state}>
       {!boot.db.info.persistent && <Banner tone="danger">{t('banner.memory')}</Banner>}
       {boot.db.info.persistent && storage?.likelyPrivate && <Banner tone="danger">{t('banner.private')}</Banner>}
-      {boot.db.info.persistent && storage && !storage.likelyPrivate && !storage.persisted && workspace && <Banner>{t('banner.notPersisted')}</Banner>}
+      {/* Usability review item 2: the banner used to do nothing when tapped; now it opens the install steps. */}
+      {boot.db.info.persistent && storage && !storage.likelyPrivate && !storage.persisted && workspace && !crew && (
+        <Banner action={<BannerAction onClick={() => setInstallGuide(true)}>{t('install.button')}</BannerAction>}>{t('banner.notPersisted')}</Banner>
+      )}
+      {installGuide && <InstallGuide onClose={() => setInstallGuide(false)} />}
       {showTabs ? <div className="lg:pl-56">{screen}</div> : screen}
       {showTabs && <TabBar tabs={tabs} current={route.name} label={t('nav.main')} scanLabel={t('home.scan')} onScan={() => navigate(removalist ? '/scan-job' : '/scan')} />}
       {upgrade && <Upgrade reason={upgrade} onClose={() => setUpgrade(null)} />}

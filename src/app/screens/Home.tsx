@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChartColumn, ClipboardList, Image, Plus, Search, TriangleAlert, X } from 'lucide-react';
+import { ChartColumn, ClipboardList, Image, Plus, Printer, Search, TriangleAlert, X } from 'lucide-react';
 import { useApp } from '../context';
 import { navigate } from '../router';
 import { Badge, Banner, BannerAction, Button, Group, Icon, IconButton, LabelTag, Page, Row } from '../ui';
@@ -7,8 +7,25 @@ import { WorkerError } from '../../core/db/client';
 import type { Box, MoveSummary, Room, SearchHit } from '../../core/repo';
 import { shouldOfferInstall } from '../../core/pwa/install';
 import { InstallGuide } from './Install';
+import { hasBackupKey } from '../../core/backup/backupFile';
 
 const WEEK = 7 * 24 * 3600 * 1000;
+
+/**
+ * Usability review item 1: the recovery code is no longer asked on first launch. Once there is something worth
+ * keeping (`show`), this banner asks for it until the phone has a backup key.
+ */
+export function CodeBanner({ show }: { show: boolean }) {
+  const { db, t } = useApp();
+  const [has, setHas] = useState<boolean | null>(null);
+  useEffect(() => { void hasBackupKey(db).then(setHas); }, [db]);
+  if (!show || has !== false) return null;
+  return (
+    <div className="-mx-4 mb-3 min-[430px]:-mx-5" data-testid="code-banner">
+      <Banner action={<BannerAction onClick={() => navigate('/settings?setup=1')}>{t('code.bannerAction')}</BannerAction>}>{t('code.banner')}</Banner>
+    </div>
+  );
+}
 
 /** Box card (DESIGN_SYSTEM §5): label tag, name, room · where, item count, badges. */
 export function BoxRow({ box, room, items }: { box: Box; room?: string | null; items: number }) {
@@ -105,6 +122,7 @@ export function Home() {
 
   return (
     <Page title={ws.name} actions={<IconButton icon={Plus} label={t('home.addBox')} onClick={addBox} />}>
+      <CodeBanner show={(boxes?.length ?? 0) >= 3} />
       {backupDue && (
         <div className="-mx-4 mb-3 min-[430px]:-mx-5">
           <Banner action={<BannerAction onClick={() => navigate('/settings')}>{t('home.backupAction')}</BannerAction>}>{t('home.backupDue')}</Banner>
@@ -149,6 +167,11 @@ export function Home() {
         <ul className="group-list mt-4 overflow-hidden rounded-md bg-surface" aria-label="boxes">
           {boxes?.map((b) => <BoxRow key={b.id} box={b} room={b.roomId ? roomName.get(b.roomId) : null} items={itemCounts[b.id] ?? 0} />)}
         </ul>
+      )}
+      {(boxes?.length ?? 0) > 0 && (
+        <Button variant="secondary" className="mt-3 w-full" onClick={() => navigate('/labels')}>
+          <span className="inline-flex items-center gap-2"><Icon as={Printer} size={20} />{t('home.printLabels')}</span>
+        </Button>
       )}
       {backup && (boxes?.length ?? 0) > 0 && (
         <p className="mt-4 text-center text-footnote text-text-2" data-testid="home-last-backup">

@@ -70,9 +70,17 @@ export function itemThumbs(ctx: Ctx, boxId: string): Record<string, ItemThumb> {
   return out;
 }
 
-/** Every live photo (for backups and the restore download queue). */
+/** Every live photo (Drive photo check). */
 export function allLivePhotos(ctx: Ctx): Photo[] {
   return ctx.db.selectObjects(`SELECT * FROM photos WHERE deleted_at IS NULL ORDER BY created_at`).map(toPhoto);
+}
+
+/**
+ * Every photo row, binned ones included (audit 2026-12-04, A1). Backup files carry these, and a restore keeps their
+ * files: a box or item restored from the Bin after a restore must still have its photos.
+ */
+export function allPhotos(ctx: Ctx): Photo[] {
+  return ctx.db.selectObjects(`SELECT * FROM photos ORDER BY created_at`).map(toPhoto);
 }
 
 export function deletePhoto(ctx: Ctx, id: string): void {
@@ -150,12 +158,12 @@ export function queueDriveDelete(ctx: Ctx, photoId: string, driveFileId: string 
   ctx.db.exec({ sql: `INSERT OR REPLACE INTO drive_outbox (photo_id,op,drive_file_id,attempts,next_try_at) VALUES (?, 'delete', ?, 0, ?)`, bind: [photoId, driveFileId, ctx.now()] });
 }
 
-/** After a restore: queue downloads for live photos that have a Drive copy. */
+/** After a restore: queue downloads for photos that have a Drive copy, binned ones too (they may be restored; A1). */
 export function queuePhotoDownloads(ctx: Ctx): number {
   ctx.db.exec({
     sql: `INSERT OR REPLACE INTO drive_outbox (photo_id,op,drive_file_id,attempts,next_try_at)
           SELECT p.id, 'download', p.drive_file_id, 0, ? FROM photos p
-           WHERE p.deleted_at IS NULL AND p.drive_file_id IS NOT NULL`,
+           WHERE p.drive_file_id IS NOT NULL`,
     bind: [ctx.now()],
   });
   return ctx.db.changes();

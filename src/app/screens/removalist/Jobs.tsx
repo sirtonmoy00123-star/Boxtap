@@ -9,6 +9,7 @@ import { ShareSection } from './Share';
 import { CrewSwitch } from './Crew';
 import { useApp } from '../../context';
 import { navigate } from '../../router';
+import { CodeBanner } from '../Home';
 import { Button, Field, Group, Icon, IconButton, Page, Row, inputClass } from '../../ui';
 import { WorkerError } from '../../../core/db/client';
 import { defaultLabelName, JOB_STATUSES, type JobFilter, type JobInput, type JobRow, type JobStatus } from '../../../core/repo/removalist/jobs';
@@ -67,6 +68,7 @@ export function JobsPage() {
 
   return (
     <Page title={t('rm.jobs.title')} actions={<IconButton icon={Plus} label={t('rm.jobs.new')} onClick={() => navigate('/job/new')} />}>
+      <CodeBanner show={any === true} />
       <div className="relative">
         <Icon as={Search} size={18} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-2" />
         <input type="search" className="min-h-11 w-full rounded-md bg-surface-2 pl-9 pr-10 text-body text-text placeholder:text-text-2 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
@@ -194,8 +196,49 @@ export function JobForm({ id }: { id?: string }) {
   );
 }
 
+type Step = { key: Key; vars?: Record<string, string | number>; go: () => void };
+
+/**
+ * Usability item 10: one card at the top of the job that says what to do next, in the order a move happens:
+ * add boxes, print labels, pickup condition, sign pickup, load, unload, delivery condition, sign delivery, close.
+ */
+function NextStepCard({ job, onClose }: { job: JobRow; onClose: () => void }) {
+  const { db, t, num } = useApp();
+  const [step, setStep] = useState<Step | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const [pieces, labels, pickup, delivery, checks] = await Promise.all([
+        db.listJobPieces(job.id), db.jobLabelsStatus(job.id), db.stageSummary(job.id, 'pickup'), db.stageSummary(job.id, 'delivery'), db.checkCounts(job.id),
+      ]);
+      const of = (c: { done: number; total: number }) => ({ done: num(c.done), total: num(c.total) });
+      const go = (path: string) => () => navigate(`/job/${job.id}/${path}`);
+      let next: Step | null = null;
+      if (pieces.length === 0) next = { key: 'rm.next.add', go: () => document.getElementById('job-pieces')?.scrollIntoView({ behavior: 'smooth' }) };
+      else if (!labels.printed || labels.stale) next = { key: 'rm.next.labels', go: go('labels') };
+      else if (!pickup.locked && pickup.recorded < pickup.total) next = { key: 'rm.next.pickupCondition', vars: { done: num(pickup.recorded), total: num(pickup.total) }, go: go('condition/pickup') };
+      else if (!pickup.locked) next = { key: 'rm.next.pickupSign', go: go('sign/pickup') };
+      else if (checks.load.done < checks.load.total) next = { key: 'rm.next.load', vars: of(checks.load), go: go('check/load') };
+      else if (checks.unload.done < checks.unload.total) next = { key: 'rm.next.unload', vars: of(checks.unload), go: go('check/unload') };
+      else if (!delivery.locked && delivery.recorded < delivery.total) next = { key: 'rm.next.deliveryCondition', vars: { done: num(delivery.recorded), total: num(delivery.total) }, go: go('condition/delivery') };
+      else if (!delivery.locked) next = { key: 'rm.next.deliverySign', go: go('sign/delivery') };
+      else if (job.status !== 'closed') next = { key: 'rm.next.close', go: onClose };
+      if (live) setStep(next);
+    })();
+    return () => { live = false; };
+  }, [db, job, num, onClose]);
+  if (!step) return null;
+  return (
+    <section className="mt-4 rounded-md border-2 border-accent bg-surface p-4" aria-label={t('rm.next.title')} data-testid="next-step">
+      <p className="text-footnote font-semibold uppercase tracking-wide text-accent">{t('rm.next.title')}</p>
+      <p className="mt-1 text-headline">{t(step.key, step.vars)}</p>
+      <Button className="mt-3 w-full" onClick={step.go}>{t('rm.next.go')}</Button>
+    </section>
+  );
+}
+
 export function JobPage({ id }: { id: string }) {
-  const { db, t, date, toast, num } = useApp();
+  const { db, t, date, toast, num, showUpgrade } = useApp();
   const [job, setJob] = useState<JobRow | null | undefined>(undefined);
   const load = useCallback(() => db.getJob(id).then((j) => setJob(j && !j.deletedAt ? j : null)), [db, id]);
   useEffect(() => { void load(); }, [load]);
@@ -208,7 +251,13 @@ export function JobPage({ id }: { id: string }) {
   const changeStatus = async (s: JobStatus) => {
     if (s === job.status) return;
     if (!confirm(t('rm.job.statusConfirm', { status: t(`rm.status.${s}` as Key) }))) { setJob({ ...job }); return; }
-    await db.setJobStatus(job.id, s);
+    try {
+      await db.setJobStatus(job.id, s);
+    } catch (e) {
+      // Audit A3: re-opening a Closed job needs a free job place on Removalist Free.
+      if (e instanceof WorkerError && e.reason) { showUpgrade(e.reason); setJob({ ...job }); return; }
+      throw e;
+    }
     await load();
   };
   const bin = async () => {
@@ -217,7 +266,15 @@ export function JobPage({ id }: { id: string }) {
     toast(t('rm.job.binned', { job: shownNumber }));
     navigate('/', true);
   };
-  const archive = async (on: boolean) => { await db.archiveJob(job.id, on); await load(); };
+  const archive = async (on: boolean) => {
+    try {
+      await db.archiveJob(job.id, on);
+    } catch (e) {
+      if (e instanceof WorkerError && e.reason) { showUpgrade(e.reason); return; }
+      throw e;
+    }
+    await load();
+  };
   const mapUrl = (a: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`;
   const moveText = job.moveAt ? date(job.moveAt.length === 10 ? `${job.moveAt}T00:00` : job.moveAt, job.moveAt.length > 10) : t('rm.jobs.noDate');
 
@@ -251,7 +308,8 @@ export function JobPage({ id }: { id: string }) {
         {job.notes && <li className="whitespace-pre-wrap px-4 py-2.5 text-body"><span className="block text-subhead text-text-2">{t('rm.job.notes')}</span>{job.notes}</li>}
       </Group>
 
-      <PiecesSection jobId={job.id} onChanged={() => void load()} />
+      <NextStepCard job={job} onClose={() => void changeStatus('closed')} />
+      <div id="job-pieces"><PiecesSection jobId={job.id} onChanged={() => void load()} /></div>
       <ChecksSection job={job} />
       <ConditionSection job={job} />
       <VolumeSection job={job} />

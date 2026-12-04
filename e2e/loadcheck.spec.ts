@@ -4,23 +4,13 @@
 //   VITE_E2E_SCAN_HOOK=1 npm run build && SCAN_E2E=1 npx playwright test e2e/loadcheck.spec.ts
 // The speed test uses Chromium's fake camera with a video of real QR codes made at test time, and runs on any build.
 import { test, expect, chromium, type Page } from '@playwright/test';
+import { fillRemovalistSetup } from './onboard';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
 
 const SCAN = process.env.SCAN_E2E === '1';
-
-async function passRecoveryCode(page: Page) {
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
-}
 
 async function newRemovalist(page: Page) {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
@@ -29,14 +19,7 @@ async function newRemovalist(page: Page) {
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
   await page.getByRole('button', { name: /Removalist business/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.getByLabel('Business name').fill('Fast Movers');
-  await page.getByLabel('Phone').fill('0400 111 222');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'I understand' }).click();
-  await passRecoveryCode(page);
-  await page.getByRole('button', { name: 'Skip, no trucks' }).click();
-  await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible({ timeout: 15_000 });
+  await fillRemovalistSetup(page);
 }
 
 async function newJob(page: Page, name: string) {

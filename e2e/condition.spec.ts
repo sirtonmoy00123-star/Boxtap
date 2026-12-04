@@ -1,17 +1,7 @@
 // Removalist Phase 4: condition reports, signatures, locks, amendments and the delivery comparison.
 // Photos go in through Import (the test browsers have no camera); signatures are drawn on the canvas with the mouse.
 import { test, expect, type Page } from '@playwright/test';
-
-async function passRecoveryCode(page: Page) {
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
-}
+import { fillRemovalistSetup } from './onboard';
 
 async function setup(page: Page, lang: 'en' | 'bn' = 'en') {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
@@ -21,27 +11,8 @@ async function setup(page: Page, lang: 'en' | 'bn' = 'en') {
   await page.getByRole('button', { name: lang === 'bn' ? /BoxTap-এ নতুন|নতুন/ : 'New to BoxTap' }).first().click();
   await page.getByRole('button', { name: lang === 'bn' ? /রিমুভালিস্ট/ : /Removalist business/ }).click();
   await page.getByRole('button', { name: lang === 'bn' ? /শুরু/ : 'Start' }).first().click();
-  await page.locator('input').nth(0).fill('Fast Movers');
-  await page.locator('input[type=tel]').fill('0400 111 222');
-  await page.locator('form button[type=submit]').click();
-  await page.getByRole('button', { name: lang === 'bn' ? 'পরবর্তী' : 'Next' }).click();
-  await page.getByRole('button', { name: lang === 'bn' ? 'বুঝেছি' : 'I understand' }).click();
-  await passRecoveryCodeAny(page, lang);
-  await page.getByRole('button', { name: lang === 'bn' ? 'বাদ দিন, ট্রাক নেই' : 'Skip, no trucks' }).click();
+  await fillRemovalistSetup(page, lang);
 }
-async function passRecoveryCodeAny(page: Page, lang: 'en' | 'bn') {
-  if (lang === 'en') return passRecoveryCode(page);
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^[\d০-৯]+\.\s*/, '').trim());
-  await page.locator('button').filter({ hasNotText: /প্রিন্ট|Print/ }).last().click();
-  const labels = await page.locator('label span').allInnerTexts();
-  for (const label of labels) {
-    const digits = (/[\d০-৯]+/.exec(label)?.[0] ?? '').replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
-    await page.getByLabel(label, { exact: true }).fill(words[Number(digits) - 1]!);
-  }
-  await page.locator('form button[type=submit]').click();
-}
-
 async function newJobWithBoxes(page: Page, n: number) {
   await page.getByRole('button', { name: 'New job' }).first().click();
   await page.getByLabel('Customer name').fill('Ayesha Khan');

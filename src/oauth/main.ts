@@ -10,7 +10,8 @@ const client = sessionStorage.getItem(KEY_CLIENT);
 const back = sessionStorage.getItem(KEY_RETURN);
 sessionStorage.removeItem(KEY_STATE);
 sessionStorage.removeItem(KEY_RETURN);
-const returnTo = back && back.startsWith('/') && !back.startsWith('//') ? back : '/settings';
+// Same-origin paths only: '//host' and '/\\host' would both leave the site (audit A6).
+const returnTo = back && /^\/(?![/\\])/.test(back) && !back.includes('\\') ? back : '/settings';
 
 async function run() {
   const parsed = parseRedirect(hash, state);

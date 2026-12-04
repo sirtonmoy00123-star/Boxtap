@@ -53,14 +53,24 @@ export async function removePhotoFile(name: string): Promise<void> {
   await d.removeEntry(flat(name)).catch(() => {});
 }
 
+/**
+ * Files younger than this are never treated as orphans (audit 2026-12-04, A2): a new photo's files are written just
+ * before its database row, so a self-check running at that moment would otherwise delete the photo being added.
+ */
+export const ORPHAN_MIN_AGE_MS = 10 * 60_000;
+
 /** Self-check step 4 (DATABASE_SCHEMA §5): delete files no photo row points at. */
-export async function removeOrphans(known: ReadonlySet<string>): Promise<number> {
+export async function removeOrphans(known: ReadonlySet<string>, now = Date.now()): Promise<number> {
   const d = await dir();
   if (!d) return 0;
   let n = 0;
   const keep = new Set([...known].map(flat));
-  for await (const [entry] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
-    if (!keep.has(entry)) { await d.removeEntry(entry).catch(() => {}); n++; }
+  for await (const [entry, handle] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
+    if (keep.has(entry)) continue;
+    const modified = handle.kind === 'file' ? await (handle as FileSystemFileHandle).getFile().then((f) => f.lastModified, () => 0) : 0;
+    if (now - modified < ORPHAN_MIN_AGE_MS) continue;
+    await d.removeEntry(entry).catch(() => {});
+    n++;
   }
   return n;
 }

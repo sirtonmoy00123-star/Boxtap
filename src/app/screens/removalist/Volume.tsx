@@ -12,6 +12,7 @@ import { showJobNumber } from './Jobs';
 
 type T = ReturnType<typeof useApp>['t'];
 const truckText = (t: T, v: JobVolume, unit: VolumeUnit, lang: 'en' | 'bn') => {
+  if (v.totalM3 <= 0) return null; // usability item 19: no "suggested truck" for an empty job
   if (v.truck.kind === 'fits') return t('rm.vol.truck', { name: v.truck.truck.name, size: formatVolume(v.truck.truck.capacityM3, unit, lang) });
   if (v.truck.kind === 'tooBig') return t('rm.vol.tooBig', { name: v.truck.largest.name, size: formatVolume(v.truck.largest.capacityM3, unit, lang) });
   return null;
@@ -81,9 +82,11 @@ export function VolumePage({ id }: { id: string }) {
         <p className="text-subhead text-text-2">{t('rm.vol.total')}</p>
         <p className="num text-large-title" data-testid="vol-total">{vol(v.totalM3)}</p>
         <p className="num text-subhead text-text-2" data-testid="vol-needed">{t('rm.vol.withBuffer', { pct: v.bufferPct, needed: vol(v.neededM3) })}</p>
-        <p className={`mt-2 flex items-center gap-2 text-headline ${v.truck.kind === 'tooBig' ? 'text-warning' : 'text-text'}`} data-testid="vol-truck">
-          <Icon as={Truck} size={22} />{truck ?? t('rm.vol.noTrucks')}
-        </p>
+        {(v.totalM3 > 0 || (v.truck.kind !== 'fits' && v.truck.kind !== 'tooBig')) && (
+          <p className={`mt-2 flex items-center gap-2 text-headline ${v.truck.kind === 'tooBig' ? 'text-warning' : 'text-text'}`} data-testid="vol-truck">
+            <Icon as={Truck} size={22} />{truck ?? t('rm.vol.noTrucks')}
+          </p>
+        )}
         <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void saveBuffer(); }}>
           <label className="w-28"><span className="mb-1 block text-footnote text-text-2">{t('rm.vol.buffer')}</span>
             <input className={inputClass} inputMode="numeric" value={buffer} onChange={(e) => setBuffer(e.target.value)} /></label>

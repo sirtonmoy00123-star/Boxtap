@@ -51,7 +51,7 @@ npx tsx tools/config.ts sign          # writes public/config/v1.json
 | Removalist Phase 5 (volume estimate: counted boxes and furniture, lines, buffer, suggested truck, m³ / ft³, volume list editor) | Done on branch `feature/removalist-mode` (pushed; not merged) | `volumeMath.test.ts`, `volume.test.ts`, `e2e/volume.spec.ts` |
 | Removalist Phase 6 (report PDFs, sharing, job CSV, crew mode with PIN, logo screen) | Done on branch `feature/removalist-mode` (pushed; not merged) | `jobReports.test.ts`, `crew.test.ts`, `e2e/share.spec.ts` (incl. Pro preview logo test and axe on the crew screen) |
 | Removalist Phase 7 (finish: streaming restore tests, Bangla review list, USER_GUIDE, real-phone checklist) | Done on branch `feature/removalist-mode` (pushed; not merged) | `restoreStream.test.ts`, `e2e/restore.spec.ts`, `docs/removalist-manual-tests.md` |
-| Deploy of Removalist Phases 6-7 | **Not deployed.** 2026-12-01: the merge into main was refused by this PC's permission check; nothing on main or the live site changed. Live site: Removalist Phases 1–5. | See "Removalist mode, Phase 6 deploy attempt" |
+| Deploy of Removalist Phases 6-7 | **Removalist Phases 1–7 live since 2026-12-02**: the owner merged feature/removalist-mode (a2fc48c) into main on this PC as 47a3217 and pushed it (fa88374 → 47a3217, no force); Workers Builds production build 7d4b809d succeeded (version 48979220). No schema change since v7, so phones run no migration. | Tested at a2fc48c: 368 unit, 156 browser passed, 33 skipped; the owner's `npm run check` on main passed. Smoke check in a throwaway profile, no data made: HTTP 200, the real CSP, no console or CSP errors, Home / Seller / Removalist cards, the served JS has Phase 6–7 code (crew mode, Send to customer now, condition report share rows, streaming restore checks) |
 | Deploy of Removalist Phases 1-5 | **Removalist Phases 1–5 live since 2026-11-29**: merge fa88374 pushed to main from this PC (57fbc71 → fa88374, fast-forward, no force); Workers Builds production build 3d76f70f succeeded (version 7640723e). Phones upgrade to schema v7 on first open (safety copy first). Phases 6–7 pending. | Before the merge: 343 unit / 136 browser passed, 29 skipped, on the feature branch; `npm run check` green on main. Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP, no console or CSP errors, Home / Seller / Removalist cards, the served JS has the Phase 3–5 screens |
 | Deploy of Removalist Phases 1-2 | **Live since 2026-11-27**: the owner pushed main (merge 57fbc71); Workers Builds production build 3d46df30 succeeded (version c88f904b). Removalist Phases 1–2 live; Phases 3–7 pending (Phase 3 is on the feature branch only). | Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a throwaway profile, no data made: HTTP 200, the real CSP header, no console or CSP errors, Home / Seller / Removalist cards, the served JS is the new build |
 | 1.8 Offline, update prompt, launch | Update prompt and precache done; offline E2E and launch not yet | |
@@ -416,6 +416,12 @@ Tests (2026-12-01):
   - axe on the crew screen
   - logo: Free build shows the Free note and no image in the PDF
 - Pro preview build (`VITE_PREVIEW_PAID_PLANS=1 npm run build && PRO_E2E=1 npx playwright test e2e/share.spec.ts --project=chromium -g logo`): 1 passed: the logo is in the PDF and the business name is not.
+
+## Removalist Phases 6–7 deploy (2026-12-02)
+
+The merge into main had been refused twice by this PC's permission check (see the attempt below), so the owner ran it: `git merge --no-ff feature/removalist-mode` on main made **47a3217** (parents fa88374 and a2fc48c), `npm run check` passed, and the second `git push origin main` went through (fa88374..47a3217; the first push had not reached GitHub). Workers Builds production build 7d4b809d-fa45-4ab4-97ae-81d61001e944 succeeded, version 48979220-44c3-4f04-a63e-d3e135c83e76.
+
+Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a fresh Chromium profile (only the first screen and the "New to BoxTap" cards, nothing saved): HTTP 200 with the real CSP header, no console or CSP errors, the Moving or storage / Selling stock / Removalist business cards, and the served JS contains "Turn on crew mode", "Send to customer now", "Condition report · Pickup (PDF)" and the streaming-restore checks. **Removalist Phases 1–7 are live.**
 
 ## Removalist mode, Phase 6 deploy attempt (2026-12-01)
 
@@ -870,6 +876,6 @@ Every Removalist string, grouped by screen, with the English it translates. All 
 - Google Cloud project + OAuth clients (production and test) for Drive backup (Assumption 11, R15).
 - Real-device checks: iPhone home-screen app and Safari tab, low-cost Android, desktop; label print on 3 printers.
 - `npx tsx tools/keys.ts init` on the owner's computer before any licence key or signed config can verify.
-- **Deploy Removalist Phases 6–7** (the merge into main was refused by the permission check here). In `C:\tonmoy\BOXTAP`: `git checkout main`, `git pull --ff-only`, `git merge --no-ff feature/removalist-mode`, `npm run check`, `git push origin main`; then check the Workers build and the live site. No schema change since v7.
+- ~~Deploy Removalist Phases 6–7~~ Done 2026-12-02 (47a3217, build 7d4b809d). Old instructions kept for reference: In `C:\tonmoy\BOXTAP`: `git checkout main`, `git pull --ff-only`, `git merge --no-ff feature/removalist-mode`, `npm run check`, `git push origin main`; then check the Workers build and the live site. No schema change since v7.
 - **Bangla review** of the 346 Removalist strings in "Bangla review list (Removalist, all phases)" by a native speaker.
 - **Real-phone run** of `docs/removalist-manual-tests.md` (iPhone, low-cost Android, desktop printing), including restoring a backup with 100+ photos.
