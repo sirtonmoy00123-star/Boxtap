@@ -9,19 +9,6 @@ async function axe(page: Page): Promise<string[]> {
   return r.violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.target.join(' ')).join(', '));
 }
 
-/** The 12-word code screen: read the words, then type back the three asked for. */
-async function passRecoveryCode(page: Page) {
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  expect(words).toHaveLength(12);
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
-}
-
 async function start(page: Page) {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
   await page.goto('/');
@@ -29,25 +16,20 @@ async function start(page: Page) {
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
 }
 
-/** First launch as a Removalist business, with the three example trucks. */
+/** First launch as a Removalist business: one screen, no recovery code, no trucks (usability items 1, 9). */
 async function newRemovalist(page: Page) {
   await start(page);
   await expect(page.getByRole('button', { name: /Removalist business/ })).toContainText('Jobs, condition photos, load check');
   await page.getByRole('button', { name: /Removalist business/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'Your business' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start using BoxTap' }).click();
   await expect(page.getByRole('alert')).toHaveText('Business name and phone are needed.');
   await page.getByLabel('Business name').fill('Fast Movers');
   await page.getByLabel('Phone').fill('0400 111 222');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { name: 'Where do you work?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click(); // Australia
-  await expect(page.getByRole('heading', { name: 'Your data stays on this phone' })).toBeVisible();
-  await page.getByRole('button', { name: 'I understand' }).click();
-  await passRecoveryCode(page);
-  await expect(page.getByText('Example — change to your trucks')).toBeVisible();
-  await expect(page.getByLabel('Capacity (m³)')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Australia' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/kept only on this phone/)).toBeVisible();
+  await expect(page.getByTestId('recovery-code')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start using BoxTap' }).click();
   await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible({ timeout: 15_000 });
 }
@@ -137,7 +119,7 @@ test('Removalist Settings: business details, trucks, the starter volume list', a
   await expect(page.getByRole('list', { name: 'Volume list' })).toContainText('Standard carton');
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Trucks' }).click();
-  await expect(page.getByLabel('Truck name')).toHaveCount(4); // 3 examples + the add form
+  await expect(page.getByLabel('Truck name')).toHaveCount(1); // no trucks yet, only the add form (usability item 9)
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Business details' }).click();
   await page.getByLabel('Business name').fill('Faster Movers');
@@ -148,7 +130,6 @@ test('Removalist Settings: business details, trucks, the starter volume list', a
 test('Settings: adding a Removalist list to a Home phone skips the recovery code (one code per phone)', async ({ page }) => {
   await start(page);
   await page.getByRole('button', { name: 'Start' }).click(); // Home is the default mode
-  await passRecoveryCode(page);
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Add another list' }).click();
@@ -156,13 +137,10 @@ test('Settings: adding a Removalist list to a Home phone skips the recovery code
   await page.getByRole('button', { name: 'Create list' }).click();
   await page.getByLabel('Business name').fill('Dhaka Shifting');
   await page.getByLabel('Phone').fill('01700000000');
-  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: /Bangladesh/ }).click();
   await expect(page.getByRole('button', { name: 'Cubic feet (ft³)' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'I understand' }).click();
   await expect(page.getByTestId('recovery-code')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Skip, no trucks' }).click();
+  await page.getByRole('button', { name: 'Start using BoxTap' }).click();
   await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('list', { name: 'Your lists on this phone' })).toContainText('Dhaka Shifting · Removalist business');
@@ -175,7 +153,6 @@ test('Home and Seller first launch are unchanged by Removalist mode', async ({ p
   await expect(page.getByLabel('Name this list')).toBeVisible();
   await expect(page.getByText(/kept only in this browser/)).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
-  await passRecoveryCode(page);
   await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.mode)).toBe('seller');
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveText(['Stock', 'Booked', 'Settings']);

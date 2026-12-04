@@ -100,7 +100,7 @@ export function getBusinessProfile(ctx: Ctx, workspaceId: string): BusinessProfi
   };
 }
 
-export const LABEL_SHEETS = ['L7165', 'L7163'] as const;
+export const LABEL_SHEETS = ['L7165', 'L7163', 'A4CUT'] as const;
 
 export function updateBusinessProfile(ctx: Ctx, workspaceId: string, p: BusinessInput & { volumeUnit?: VolumeUnit; labelSheet?: string }): void {
   const b = checkBusiness(p);

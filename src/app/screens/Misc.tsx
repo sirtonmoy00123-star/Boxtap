@@ -122,17 +122,58 @@ export function NoDataLabel() {
   );
 }
 
+/**
+ * Upgrade sheet (usability item 15): what the plan costs, how to pay, and a box to enter the licence key.
+ * `reason` 'key' opens it from Settings, without a limit message.
+ */
 export function Upgrade({ reason, onClose }: { reason: string; onClose: () => void }) {
-  const { t, workspace } = useApp();
+  const { db, t, workspace, toast } = useApp();
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [canVerify, setCanVerify] = useState<boolean | null>(null);
+  const [active, setActive] = useState<string[]>([]);
+  useEffect(() => {
+    void db.canVerifyLicences().then(setCanVerify);
+    void db.activePlanList().then(setActive);
+  }, [db]);
   const limits = DEFAULT_CONFIG.free_limits;
   const n = reason === 'limit_boxes' ? limits.home_boxes : reason === 'limit_jobs' ? limits.removalist_active_jobs ?? 2 : limits.seller_items;
+  const plan = workspace?.type === 'seller' ? 'seller_pro' : workspace?.type === 'removalist' ? 'removalist_pro' : 'move_pass';
+  const offer = DEFAULT_CONFIG.plans[plan]?.offers[0];
+  const activate = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await db.addLicence(key);
+      if (r.ok) {
+        toast(t('licence.ok', { plan: t(`licence.plan.${r.plan}` as Key), date: r.endsAt }));
+        onClose();
+      } else setMsg(t(`licence.err.${r.reason}` as Key));
+    } catch (e) {
+      setMsg(t('error.generic', { msg: (e as Error).message }));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Sheet labelledBy="upgrade-title" onClose={onClose}>
       <div>
-        <h2 id="upgrade-title" className="text-title2 font-semibold">{t('upgrade.title')}</h2>
-        <p className="mt-2" data-testid="upgrade-reason">{t(`upgrade.${reason}` as Key, { n })}</p>
-        <p className="mt-2">{t(workspace?.type === 'seller' ? 'upgrade.sellerPro' : workspace?.type === 'removalist' ? 'upgrade.removalistPro' : 'upgrade.movePass')}</p>
-        <p className="mt-2 text-subhead font-medium text-warning">{t('upgrade.soon')}</p>
+        <h2 id="upgrade-title" className="text-title2 font-semibold">{t(reason === 'key' ? 'licence.title' : 'upgrade.title')}</h2>
+        {reason !== 'key' && <p className="mt-2" data-testid="upgrade-reason">{t(`upgrade.${reason}` as Key, { n })}</p>}
+        <p className="mt-2">{t(plan === 'seller_pro' ? 'upgrade.sellerPro' : plan === 'removalist_pro' ? 'upgrade.removalistPro' : 'upgrade.movePass')}</p>
+        {offer && <p className="mt-2 text-headline" data-testid="upgrade-price">{t('licence.price', { price: offer.price, months: offer.months })}</p>}
+        {active.includes(plan) && <p className="mt-2 text-subhead text-success">{t('licence.active')}</p>}
+        <h3 className="mt-4 text-subhead font-semibold">{t('licence.howToPay')}</h3>
+        <p className="mt-1 text-subhead">{offer?.pay || t('licence.askBoxtap')}</p>
+        <form className="mt-4" onSubmit={(e) => { e.preventDefault(); void activate(); }}>
+          <label className="block text-subhead text-text-2" htmlFor="licence-key">{t('licence.enter')}</label>
+          <textarea id="licence-key" className={`${inputClass} mt-1 py-2 font-mono text-footnote`} rows={3} autoComplete="off" spellCheck={false}
+            value={key} onChange={(e) => { setKey(e.target.value); setMsg(null); }} placeholder="BTK1.…" />
+          <p role="status" aria-live="polite" className="min-h-6 text-subhead text-danger">{msg}</p>
+          <Button type="submit" className="w-full" disabled={!key.trim() || busy}>{t('licence.activate')}</Button>
+        </form>
+        {canVerify === false && <p className="mt-2 text-subhead font-medium text-warning">{t('upgrade.soon')}</p>}
         <p className="mt-3 text-subhead text-text-2">{t('upgrade.never')}</p>
         <Button variant="secondary" className="mt-4 w-full" onClick={onClose}>{t('upgrade.later')}</Button>
       </div>

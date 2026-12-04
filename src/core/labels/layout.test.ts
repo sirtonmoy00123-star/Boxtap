@@ -22,6 +22,20 @@ describe('label sheet layout', () => {
     }
   });
 
+  it('plain A4 sheet: 8 labels with cut lines, at least 10 mm from every paper edge (home printers)', async () => {
+    expect((SHEETS.A4CUT as { cut?: boolean }).cut).toBe(true);
+    const cells = cellRects(SHEETS.A4CUT);
+    expect(cells).toHaveLength(8);
+    for (const c of cells) {
+      expect(c.x).toBeGreaterThanOrEqual(mm(10) - 0.01);
+      expect(c.y).toBeGreaterThanOrEqual(mm(10) - 0.01);
+      expect(A4.w - (c.x + c.w)).toBeGreaterThanOrEqual(mm(10) - 0.01);
+      expect(A4.h - (c.y + c.h)).toBeGreaterThanOrEqual(mm(10) - 0.01);
+    }
+    const bytes = await buildLabelPdf([1, 2].map((n) => ({ code: 'K7Q2M9XR4T', number: n, title: `Box ${n}`, room: null, fragile: false, openFirst: false })), 'A4CUT');
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+
   it('L7165 matches Avery: 2 x 4 labels of 99.1 x 67.7 mm', () => {
     const [first] = cellRects(SHEETS.L7165);
     expect(first!.w).toBeCloseTo(mm(99.1), 1);

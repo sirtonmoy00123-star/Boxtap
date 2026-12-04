@@ -1,7 +1,7 @@
 // Label PDFs drawn in the browser (ADR-010). Text is drawn as text with pdf-lib, never as HTML (SECURITY_MODEL).
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
-import { cellRects, mm, PAGE, SHEETS, type Rect, type SheetId } from './layout';
+import { cellRects, mm, PAGE, SHEETS, type Rect, type Sheet, type SheetId } from './layout';
 import { labelUrl } from '../repo/labels';
 
 export interface LabelData { code: string; number: number | null; title: string | null; room: string | null; fragile: boolean; openFirst: boolean }
@@ -34,6 +34,11 @@ function drawQr(page: PDFPage, text: string, x: number, y: number, side: number)
       }
     }
   }
+}
+
+/** Dashed cut line round a label on plain paper. */
+function drawCutLine(page: PDFPage, r: Rect) {
+  page.drawRectangle({ x: r.x, y: r.y, width: r.w, height: r.h, borderColor: rgb(0.6, 0.6, 0.6), borderWidth: 0.5, borderDashArray: [4, 3] });
 }
 
 function fit(font: PDFFont, text: string, size: number, maxW: number): string {
@@ -90,6 +95,7 @@ export async function buildLabelPdf(labels: readonly LabelData[], sheetId: Sheet
       page = doc.addPage([PAGE.w, PAGE.h]);
       if (page !== null && pos >= cells.length) pos = 0;
     }
+    if ((SHEETS[sheetId] as Sheet).cut) drawCutLine(page, cells[pos]!);
     await drawLabel(doc, page, cells[pos]!, l, bold, regular, opts.renderText);
     pos++;
   }
@@ -122,6 +128,7 @@ export interface JobLabelOptions {
 
 const SIZES: Record<SheetId, { business: number; big: number; owner: number; name: number; room: number; flags: number; code: number; logo: number }> = {
   L7165: { business: 8, big: 22, owner: 13, name: 11, room: 11, flags: 10, code: 7, logo: 16 },
+  A4CUT: { business: 8, big: 22, owner: 13, name: 11, room: 11, flags: 10, code: 7, logo: 16 },
   L7163: { business: 7, big: 15, owner: 10, name: 0, room: 9, flags: 8, code: 6, logo: 0 },
 };
 
@@ -212,6 +219,7 @@ export async function buildJobLabelPdf(labels: readonly JobLabelItem[], sheetId:
       page = doc.addPage([PAGE.w, PAGE.h]);
       if (pos >= cells.length) pos = 0;
     }
+    if ((SHEETS[sheetId] as Sheet).cut) drawCutLine(page, cells[pos]!);
     await drawJobLabel(doc, page, cells[pos]!, l, sheetId, bold, regular, o, logo, i);
     pos++;
   }

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { DoorOpen } from 'lucide-react';
 import { useApp } from '../context';
 import { navigate } from '../router';
-import { Button, Group, Icon, Page, Row } from '../ui';
+import { Button, Group, Icon, Page, Row, TextSheet } from '../ui';
 import type { Box, Room } from '../../core/repo';
 import { BoxRow } from './Home';
 
@@ -25,15 +25,19 @@ function useRoomsAndBoxes() {
 }
 
 export function RoomsPage() {
-  const { t, num } = useApp();
-  const [data] = useRoomsAndBoxes();
+  const { db, workspace, t, num } = useApp();
+  const [data, reload] = useRoomsAndBoxes();
+  const [adding, setAdding] = useState(false);
   if (!data) return <Page title={t('rooms.title')}>{null}</Page>;
   const count = (roomId: string | null) => data.boxes.filter((b) => b.roomId === roomId).length;
   const noRoom = count(null);
   return (
     <Page title={t('rooms.title')}>
       {data.rooms.length === 0 ? (
-        <p className="px-4 py-10 text-center text-body text-text-2">{t('rooms.empty')}</p>
+        <div className="py-10 text-center">
+          <p className="px-4 text-body text-text-2">{t('rooms.empty')}</p>
+          <Button className="mt-4 w-full" onClick={() => setAdding(true)}>{t('room.add')}</Button>
+        </div>
       ) : (
         <Group label={t('rooms.title')}>
           {data.rooms.map((r) => (
@@ -46,6 +50,12 @@ export function RoomsPage() {
       {noRoom > 0 && data.rooms.length > 0 && (
         <p className="mt-3 px-4 text-footnote text-text-2">{t('box.noRoom')}: {t('rooms.boxes', { n: noRoom })}</p>
       )}
+      {data.rooms.length > 0 && <div className="mt-4 text-center"><Button variant="ghost" onClick={() => setAdding(true)}>{t('room.add')}</Button></div>}
+      {adding && workspace && (
+        <TextSheet title={t('room.add')} label={t('box.newRoomName')} saveLabel={t('common.save')} cancelLabel={t('common.cancel')}
+          onClose={() => setAdding(false)}
+          onSave={async (name) => { setAdding(false); await db.createRoom(workspace.id, name); reload(); }} />
+      )}
     </Page>
   );
 }
@@ -53,13 +63,14 @@ export function RoomsPage() {
 export function RoomPage({ id }: { id: string }) {
   const { db, t } = useApp();
   const [data, reload] = useRoomsAndBoxes();
+  const [renaming, setRenaming] = useState(false);
   if (!data) return null;
   const room = data.rooms.find((r) => r.id === id);
   if (!room) return <Page title={t('rooms.title')} back={() => navigate('/rooms')}><p className="py-6">{t('label.notMine')}</p></Page>;
   const boxes = data.boxes.filter((b) => b.roomId === id);
-  const rename = async () => {
-    const name = prompt(t('room.renamePrompt'), room.name)?.trim();
-    if (!name || name === room.name) return;
+  const rename = async (name: string) => {
+    setRenaming(false);
+    if (name === room.name) return;
     await db.renameRoom(id, name);
     reload();
   };
@@ -71,7 +82,11 @@ export function RoomPage({ id }: { id: string }) {
         : <ul className="group-list mt-4 overflow-hidden rounded-md bg-surface" aria-label="boxes">
             {boxes.map((b) => <BoxRow key={b.id} box={b} room={null} items={data.items[b.id] ?? 0} />)}
           </ul>}
-      <div className="mt-6 text-center"><Button variant="ghost" onClick={() => void rename()}>{t('room.rename')}</Button></div>
+      <div className="mt-6 text-center"><Button variant="ghost" onClick={() => setRenaming(true)}>{t('room.rename')}</Button></div>
+      {renaming && (
+        <TextSheet title={t('room.renamePrompt')} label={t('box.newRoomName')} initial={room.name} saveLabel={t('common.save')} cancelLabel={t('common.cancel')}
+          onSave={(n) => void rename(n)} onClose={() => setRenaming(false)} />
+      )}
     </Page>
   );
 }

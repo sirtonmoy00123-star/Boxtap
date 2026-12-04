@@ -1,12 +1,13 @@
 // First launch (ARCHITECTURE §5.1, audit B2): restore options are offered before anything is created.
+// Usability review item 1: the 12-word recovery code is no longer asked here. People add boxes first; the code is
+// set up (with the same 3-word check, audit B7) the first time they back up, and a banner reminds them.
 import { useState } from 'react';
 import { useApp, makeT } from '../context';
 import { Button, Field, inputClass } from '../ui';
 import type { Lang } from '../../i18n/i18n';
-import { RecoveryCodeSetup, RestoreFile } from './Backup';
+import { RestoreFile } from './Backup';
 import { DriveRestore } from './Drive';
 import { driveConfigured } from '../../core/drive/googleAuth';
-import { hasBackupKey } from '../../core/backup/backupFile';
 import { RemovalistSetup } from './removalist/Setup';
 import type { WorkspaceType } from '../../core/repo';
 
@@ -16,8 +17,7 @@ const MODE_TEXT: Record<WorkspaceType, ['setup.home' | 'setup.seller' | 'setup.r
 
 export function Start() {
   const { db, setWorkspace, toast } = useApp();
-  const [step, setStep] = useState<'choose' | 'setup' | 'code' | 'restore' | 'driveRestore' | 'removalist'>('choose');
-  const [needCode, setNeedCode] = useState(true);
+  const [step, setStep] = useState<'choose' | 'setup' | 'restore' | 'driveRestore' | 'removalist'>('choose');
   const [lang, setLang] = useState<Lang>(navigator.language?.startsWith('bn') ? 'bn' : 'en');
   const [type, setType] = useState<WorkspaceType>('home');
   const [name, setName] = useState('');
@@ -79,10 +79,7 @@ export function Start() {
     );
   }
   if (step === 'removalist') {
-    return <RemovalistSetup db={db} lang={lang} needCode={needCode} onCancel={() => setStep('setup')} onDone={setWorkspace} />;
-  }
-  if (step === 'code') {
-    return <div className="mx-auto max-w-md px-6 py-8 pt-[max(2rem,env(safe-area-inset-top))]"><RecoveryCodeSetup db={db} t={t} onDone={() => void create()} /></div>;
+    return <RemovalistSetup db={db} lang={lang} onCancel={() => setStep('setup')} onDone={setWorkspace} />;
   }
 
 
@@ -97,8 +94,8 @@ export function Start() {
         </button>
       ))}
       {type === 'removalist' ? (
-        // The business name, the data warning and the code come in the Removalist steps.
-        <Button onClick={async () => { setNeedCode(!(await hasBackupKey(db))); setStep('removalist'); }}>{t('setup.start')}</Button>
+        // The business name and the data warning come on the Removalist screen.
+        <Button onClick={() => setStep('removalist')}>{t('setup.start')}</Button>
       ) : (
         <>
           <Field label={t('setup.name')}>
@@ -106,7 +103,7 @@ export function Start() {
               placeholder={t(type === 'home' ? 'setup.nameHomeDefault' : 'setup.nameSellerDefault')} />
           </Field>
           <p className="rounded-md bg-surface-2 p-3 text-subhead text-warning">{t('setup.warning')}</p>
-          <Button onClick={() => setStep('code')} disabled={busy}>{t('setup.start')}</Button>
+          <Button onClick={() => void create()} disabled={busy}>{t('setup.start')}</Button>
         </>
       )}
     </div>

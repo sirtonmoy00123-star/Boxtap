@@ -8,11 +8,23 @@ import { exportSnapshot, validateImport } from '../backup/snapshot';
 import type { OpenInfo, Request, Response, RestoreResult } from './protocol';
 import { DEFAULT_CONFIG } from '../licensing/can';
 import type { Plan } from '../licensing/licence';
+import { activePlans, type KeyWindow } from '../licensing/plans';
+import { TRUSTED_KEYS } from '../licensing/publicKeys';
+import { verifiedKeyWindows } from '../repo/licences';
 
-// Ruling (build): paid plans (licence keys) are skipped for now (owner, 2026-11-25). A build setting unlocks the
-// paid features for testing; it must stay unset for real customers. Free limits apply otherwise.
+// Plans come from licence keys stored on this phone (usability item 15), verified again whenever the database
+// opens or a key is added. A build setting still unlocks every paid feature for testing; it must stay unset
+// for real customers.
 const PREVIEW = import.meta.env.VITE_PREVIEW_PAID_PLANS === '1';
-const entitlement = () => ({ config: DEFAULT_CONFIG, plans: new Set<Plan>(PREVIEW ? ['move_pass', 'seller_pro', 'removalist_pro'] : []) });
+let keyWindows: KeyWindow[] = [];
+const entitlement = () => ({
+  config: DEFAULT_CONFIG,
+  plans: PREVIEW ? new Set<Plan>(['move_pass', 'seller_pro', 'removalist_pro']) : activePlans(keyWindows, new Date()),
+});
+async function refreshKeys(): Promise<void> {
+  if (!db) { keyWindows = []; return; }
+  keyWindows = await verifiedKeyWindows({ db: db as unknown as SqlDb, now: () => new Date().toISOString() }, TRUSTED_KEYS, DEFAULT_CONFIG.revoked_keys);
+}
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -49,7 +61,9 @@ let persistent = true;
 function attach(handle: DB): number {
   db = handle;
   const from = migrate(handle as unknown as SqlDb);
-  service = createService({ db: handle as unknown as SqlDb, now: () => new Date().toISOString() }, entitlement);
+  service = createService({ db: handle as unknown as SqlDb, now: () => new Date().toISOString() }, entitlement, refreshKeys);
+  keyWindows = [];
+  void refreshKeys().catch((e) => console.warn('licence keys not read', e));
   return from;
 }
 

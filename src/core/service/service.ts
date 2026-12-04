@@ -5,6 +5,7 @@ import type { Ctx } from '../repo';
 import { can, DEFAULT_CONFIG, type BlockReason, type Feature } from '../licensing/can';
 import type { ConfigBody } from '../licensing/config';
 import type { Plan } from '../licensing/licence';
+import { TRUSTED_KEYS } from '../licensing/publicKeys';
 import type { LinkState } from '../drive/sync';
 import { repairLedger } from '../db/ledgerCheck';
 
@@ -20,7 +21,12 @@ export class BlockedError extends Error {
 /** Licensing state the gate needs. Phase 1b fills plans from verified licence keys and the signed config. */
 export interface Entitlement { config: ConfigBody; plans: ReadonlySet<Plan> }
 
-export function createService(ctx: Ctx, entitlement: () => Entitlement = () => ({ config: DEFAULT_CONFIG, plans: new Set() })) {
+/**
+ * `onLicencesChanged` lets the host (the worker) re-read the stored licence keys after one is added, so the
+ * new plan applies at once.
+ */
+export function createService(ctx: Ctx, entitlement: () => Entitlement = () => ({ config: DEFAULT_CONFIG, plans: new Set() }),
+  onLicencesChanged: () => Promise<void> = async () => {}) {
   const gate = (feature: Feature, workspaceId: string, photosOnParent = 0) => {
     const ws = R.getWorkspace(ctx, workspaceId);
     if (!ws) throw new Error('workspace not found');
@@ -73,10 +79,19 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     getJob: (id: string) => R.getJobRow(ctx, id),
     listJobs: (wsId: string, opts: Parameters<typeof R.listJobs>[2]) => R.listJobs(ctx, wsId, opts),
     updateJob: (id: string, j: R.JobInput) => R.updateJob(ctx, id, j),
-    setJobStatus: (id: string, status: R.JobStatus) => R.setJobStatus(ctx, id, status),
+    // Audit A3: re-opening a Closed job or un-archiving one makes it active again, so it needs a free place like a new job.
+    setJobStatus: (id: string, status: R.JobStatus) => {
+      const j = R.getJob(ctx, id);
+      if (j && j.status === 'closed' && status !== 'closed' && !j.archivedAt && !j.deletedAt) gate('add_job', j.workspaceId);
+      return R.setJobStatus(ctx, id, status);
+    },
     binJob: crew((id: string) => R.binJob(ctx, id)),
     restoreJob: (id: string) => R.restoreJob(ctx, id),
-    archiveJob: (id: string, archived: boolean) => R.archiveJob(ctx, id, archived),
+    archiveJob: crew((id: string, archived: boolean) => {
+      const j = R.getJob(ctx, id);
+      if (!archived && j && j.archivedAt && j.status !== 'closed' && !j.deletedAt) gate('add_job', j.workspaceId);
+      return R.archiveJob(ctx, id, archived);
+    }),
     // Phase 2: boxes and furniture pieces in a job, its rooms, its labels. Removalist has no box limit (can()).
     addJobBox: (jobId: string, b?: R.JobBoxInput) => { const j = R.getJob(ctx, jobId); if (!j) throw new Error('job not found'); gate('add_box', j.workspaceId); return R.addJobBox(ctx, jobId, b); },
     quickAddBoxes: (jobId: string, n = 10) => { const j = R.getJob(ctx, jobId); if (!j) throw new Error('job not found'); gate('add_box', j.workspaceId); return R.quickAddBoxes(ctx, jobId, n); },
@@ -157,6 +172,7 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     },
     listPhotos: (parent: { locationId?: string; itemId?: string }) => R.listPhotos(ctx, parent),
     allLivePhotos: () => R.allLivePhotos(ctx),
+    allPhotos: () => R.allPhotos(ctx),
     itemThumbs: (boxId: string) => R.itemThumbs(ctx, boxId),
     getPhoto: (id: string) => R.getPhoto(ctx, id),
     deletePhoto: crew((id: string) => R.deletePhoto(ctx, id)),
@@ -203,6 +219,15 @@ export function createService(ctx: Ctx, entitlement: () => Entitlement = () => (
     setVariantLabel: (itemId: string, label: string | null) => R.setVariantLabel(ctx, itemId, label),
     productVariants: (productId: string) => R.productVariants(ctx, productId),
     excelWorkbook: (wsId: string, fromIso: string, toIso: string, tzOffsetMinutes = 0) => { gate('excel', wsId); return R.excelWorkbook(ctx, wsId, fromIso, toIso, tzOffsetMinutes); },
+    // Licence keys (usability item 15). Adding one is never gated; it verifies before anything is stored.
+    addLicence: async (text: string) => {
+      const r = await R.addLicence(ctx, text, TRUSTED_KEYS, entitlement().config.revoked_keys);
+      if (r.ok) await onLicencesChanged();
+      return r;
+    },
+    listLicences: () => R.listLicences(ctx),
+    activePlanList: () => [...entitlement().plans],
+    canVerifyLicences: () => Object.keys(TRUSTED_KEYS.lic).length > 0,
     /** For the UI: which Pro extras are open on this workspace. */
     proStatus: (wsId: string) => {
       const open = (f: Feature) => { try { gate(f, wsId); return true; } catch { return false; } };

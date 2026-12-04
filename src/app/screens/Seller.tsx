@@ -9,14 +9,14 @@ import { asciiDigits, type Key } from '../../i18n/i18n';
 import type { Box, Item, ItemThumb, LowStockRow, Movement, StockReason, VariantRow } from '../../core/repo';
 import type { Db } from '../../core/db/client';
 
-const toInt = (s: string): number | null => {
+export const toInt = (s: string): number | null => {
   const t = asciiDigits(s).trim();
   if (!t) return null;
   const n = Number(t);
   return Number.isInteger(n) ? n : NaN;
 };
 /** Major units (taka/dollars, up to 2 decimals) to minor units. */
-const toMinor = (s: string): number | null => {
+export const toMinor = (s: string): number | null => {
   const t = asciiDigits(s).trim().replace(/,/g, '');
   if (!t) return null;
   const n = Number(t);
@@ -105,8 +105,8 @@ export function SellerItems({ box, items, thumbs, reload }: { box: Box; items: I
                 value={counting[it.id] ?? String(it.onHand)} onChange={(e) => setCounting({ ...counting, [it.id]: e.target.value })} />
             ) : (
               <>
-                <Button variant="secondary" className="px-3" aria-label={`${t('stock.sell')} ${it.name}`} onClick={() => void sell(it)}>−1</Button>
-                <Button variant="secondary" className="px-3" aria-label={`${t('stock.add')} ${it.name}`} onClick={() => void add(it)}>+1</Button>
+                <Button variant="secondary" className="px-3" aria-label={`${t('stock.sell')} ${it.name}`} onClick={() => void sell(it)}>{t('stock.sell')}</Button>
+                <Button variant="secondary" className="px-3" aria-label={`${t('stock.add')} ${it.name}`} onClick={() => void add(it)}>{t('stock.add')}</Button>
               </>
             )}
           </li>
@@ -120,7 +120,9 @@ export function SellerItems({ box, items, thumbs, reload }: { box: Box; items: I
   );
 }
 
-const ACTIONS: StockReason[] = ['sold', 'restock', 'booked', 'shipped', 'unbooked', 'damaged', 'returned'];
+/** Usability item 11: the two everyday actions stay in view; the rest fold under "More". */
+const MAIN_ACTIONS: StockReason[] = ['sold', 'restock'];
+const MORE_ACTIONS: StockReason[] = ['booked', 'shipped', 'unbooked', 'damaged', 'returned'];
 
 /** One Seller item: stock actions, details, history with Undo, move to another box, photos. */
 export function ItemPage({ id }: { id: string }) {
@@ -136,6 +138,9 @@ export function ItemPage({ id }: { id: string }) {
   const [pro, setPro] = useState({ costProfit: false, variants: false });
   const [variants, setVariants] = useState<VariantRow[]>([]);
   const [newVariant, setNewVariant] = useState('');
+  const [moreActions, setMoreActions] = useState(false);
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  const [saveState, setSaveState] = useState<'idle' | 'saved'>('idle');
 
   // resetDraft: only on first load and after Save, so a stock action never wipes what is being typed.
   const load = useCallback(async (resetDraft = false) => {
@@ -147,10 +152,11 @@ export function ItemPage({ id }: { id: string }) {
     setPro(await db.proStatus(it.workspaceId));
     setVariants(it.productId ? await db.productVariants(it.productId) : []);
     setBoxes((await db.listBoxes(it.workspaceId)).filter((b) => b.id !== it.locationId));
-    if (resetDraft) setDraft({
+    const fresh = {
       name: it.name, variant: it.variantLabel ?? '', altName: it.altName ?? '', price: fromMinor(it.salePriceMinor), low: it.lowStockLevel == null ? '' : String(it.lowStockLevel),
       cost: fromMinor(it.costPriceMinor), value: fromMinor(it.valueEstimateMinor), weight: it.weightMg == null ? '' : String(it.weightMg / 1000), purity: it.purity ?? '', making: fromMinor(it.makingChargeMinor), notes: it.notes ?? '',
-    });
+    };
+    if (resetDraft) { setDraft(fresh); setSaved(fresh); }
   }, [db, id]);
   useEffect(() => { void load(true); }, [load]);
 
@@ -166,7 +172,10 @@ export function ItemPage({ id }: { id: string }) {
     if (m) setUndo({ id: m.id, label: `${t(`stock.action.${reason}` as Key)} ${n}` });
     await load();
   };
+  // Usability item 18: details save when you leave a field (no Save button), like the box screen (ADR-023).
   const save = async () => {
+    if (Object.keys(draft).every((k) => (draft[k] ?? '') === (saved[k] ?? ''))) return;
+    if (!draft.name?.trim()) { setDraft({ ...draft, name: saved.name ?? '' }); return; }
     const weight = draft.weight?.trim() ? Math.round(Number(asciiDigits(draft.weight)) * 1000) : null;
     try {
       if (pro.variants && (draft.variant ?? '') !== (item.variantLabel ?? '')) await db.setVariantLabel(item.id, draft.variant || null);
@@ -177,8 +186,9 @@ export function ItemPage({ id }: { id: string }) {
           : { valueEstimateMinor: toMinor(draft.value ?? '') }),
         ...(workspace.jewelleryFields ? { weightMg: weight, purity: draft.purity, makingChargeMinor: toMinor(draft.making ?? '') } : {}),
       });
-      toast(t('box.saved'));
-      await load(true);
+      setSaved(draft);
+      setSaveState('saved');
+      await load();
     } catch (e) {
       toast(t('error.generic', { msg: (e as Error).message }));
     }
@@ -203,7 +213,8 @@ export function ItemPage({ id }: { id: string }) {
     && Date.parse(m.happenedAt) > loadedAt - 24 * 3600 * 1000;
   const field = (k: string, label: Key, opts: { numeric?: boolean } = {}) => (
     <Field label={t(label)}>
-      <input className={inputClass} inputMode={opts.numeric ? 'decimal' : undefined} value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+      <input className={inputClass} inputMode={opts.numeric ? 'decimal' : undefined} value={draft[k] ?? ''}
+        onChange={(e) => { setDraft({ ...draft, [k]: e.target.value }); setSaveState('idle'); }} onBlur={() => void save()} />
     </Field>
   );
 
@@ -219,12 +230,20 @@ export function ItemPage({ id }: { id: string }) {
           <input className={inputClass} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
-          {ACTIONS.map((a) => (
-            <Button key={a} variant={a === 'sold' || a === 'restock' ? 'primary' : 'secondary'} disabled={!qtyOk} onClick={() => void act(a)}>
-              {t(`stock.action.${a}` as Key)}
-            </Button>
+          {MAIN_ACTIONS.map((a) => (
+            <Button key={a} disabled={!qtyOk} onClick={() => void act(a)}>{t(`stock.action.${a}` as Key)}</Button>
           ))}
         </div>
+        <Button variant="ghost" className="mt-1 w-full" aria-expanded={moreActions} onClick={() => setMoreActions(!moreActions)}>
+          {t(moreActions ? 'stock.lessActions' : 'stock.moreActions')}
+        </Button>
+        {moreActions && (
+          <div className="grid grid-cols-2 gap-2">
+            {MORE_ACTIONS.map((a) => (
+              <Button key={a} variant="secondary" disabled={!qtyOk} onClick={() => void act(a)}>{t(`stock.action.${a}` as Key)}</Button>
+            ))}
+          </div>
+        )}
       </section>}
 
       {boxes.length > 0 && seller && (
@@ -286,7 +305,9 @@ export function ItemPage({ id }: { id: string }) {
           {field('making', 'item.making', { numeric: true })}
         </>}
         {field('notes', 'box.notes')}
-        <Button className="w-full" onClick={() => void save()}>{t('box.save')}</Button>
+        <p role="status" aria-live="polite" data-testid="autosave" className="min-h-[1.125rem] px-4 pt-1.5 text-footnote text-text-2">
+          {saveState === 'saved' ? t('box.saved') : ''}
+        </p>
       </section>
 
       {seller && <section className="mt-6">
@@ -305,8 +326,15 @@ export function ItemPage({ id }: { id: string }) {
       </section>}
 
       <Button variant="danger" className="mt-8 w-full" onClick={async () => {
-        if (!confirm(t('confirm.deleteItem', { name: item.name }))) return;
-        try { await db.deleteItem(item.id); navigate(`/box/${item.locationId}`, true); } catch (e) { toast(t('error.generic', { msg: (e as Error).message })); }
+        // Usability item 6: no question first; an Undo message instead (the bin keeps it 30 days).
+        try {
+          await db.deleteItem(item.id);
+          navigate(`/box/${item.locationId}`, true);
+          toast(t('item.binned', { name: item.name }), {
+            label: t('stock.undo'),
+            run: async () => { await db.restoreItem(item.id); window.dispatchEvent(new Event('boxtap:boxes-changed')); navigate(`/item/${item.id}`); },
+          });
+        } catch (e) { toast(t('error.generic', { msg: (e as Error).message })); }
       }}>{t('item.delete')}</Button>
       <UndoBar undo={undo} onUndo={(mid) => void doUndo(mid)} />
     </Page>

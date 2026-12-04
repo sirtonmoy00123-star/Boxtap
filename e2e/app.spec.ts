@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { needsPersistentStorage } from './env';
+import { passCodeQuiz, setUpCode } from './onboard';
 
 /** A real small PNG made in the page, like a camera photo. */
 async function tinyPng(page: Page): Promise<Buffer> {
@@ -12,24 +13,40 @@ async function tinyPng(page: Page): Promise<Buffer> {
   return Buffer.from(bytes);
 }
 
-/** Goes through first launch, including the recovery code check. Returns the 12-word code. */
-async function newHome(page: Page, opts: { installGuide?: boolean } = {}): Promise<string> {
+/**
+ * First launch: Start goes straight to the list (usability review 2026-12-04). With `code`, the recovery code is
+ * then set up from Settings, as a backup needs it. Returns the 12-word code, or '' without one.
+ */
+async function newHome(page: Page, opts: { installGuide?: boolean; code?: boolean } = {}): Promise<string> {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); }); // confirm() before deleting: answer yes
   await page.goto('/');
   if (!opts.installGuide) await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  expect(words).toHaveLength(12);
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
-  return words.join(' ');
+  await expect(page.getByTestId('recovery-code')).toHaveCount(0);
+  if (!opts.code) return '';
+  const code = await setUpCode(page);
+  await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
+  return code;
+}
+
+/** A Seller list, no recovery code yet. */
+async function newShop(page: Page) {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
+  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: /Selling stock/ }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
+}
+
+/** Seller "add item": name, how many (0 here, so stock counts start at zero as before), price left empty. */
+async function addSellerItem(page: Page, name: string, qty = 0) {
+  await page.getByLabel('Item name').fill(name);
+  await page.getByLabel('How many').fill(String(qty));
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await expect(page.getByLabel('Item name')).toHaveValue('');
 }
 
 test('the real CSP is applied and the app still starts (SQLite WASM loads)', async ({ page }) => {
@@ -116,10 +133,11 @@ test('tabs: Boxes, Rooms, Settings; a room lists its boxes; Bangla shows Bangla 
   await newHome(page);
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveText(['Boxes', 'Rooms', 'Settings']);
   await page.getByRole('button', { name: 'Add box' }).click();
-  page.removeAllListeners('dialog');
-  page.on('dialog', (d) => { void d.accept('Kitchen'); });
-  await page.getByLabel('Room').selectOption('__new');
-  await expect(page.getByLabel('Room')).toHaveValue(/[0-9a-f-]{36}/);
+  // New room: an in-app sheet, not the browser's prompt (usability item 6).
+  await page.getByRole('combobox', { name: 'Room', exact: true }).selectOption('__new');
+  await page.getByRole('textbox', { name: 'Room name' }).fill('Kitchen');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByTestId('room-chips').getByRole('button', { name: 'Kitchen' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Rooms' }).click();
   await page.getByRole('button', { name: 'Kitchen, 1 box' }).click();
@@ -196,7 +214,7 @@ test('back up, then restore on a fresh browser with the code; a wrong code chang
   needsPersistentStorage(test.info().project.name);
   test.setTimeout(90_000);
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
-  const code = await newHome(page);
+  const code = await newHome(page, { code: true });
   await page.getByRole('button', { name: 'Add box' }).click();
   await page.getByLabel('Add item').fill('Wedding album');
   await page.getByLabel('Add item').press('Enter');
@@ -357,23 +375,10 @@ test('export CSV, then erase all data (asks twice) and return to the first scree
 
 test('Seller: sell, undo, book, pack, move between boxes, low stock (critical tests 19-21)', async ({ page }) => {
   test.setTimeout(60_000);
-  await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
-  await page.getByRole('button', { name: /Selling stock/ }).click();
-  await page.getByRole('button', { name: 'Start' }).click();
-  const words = (await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts()).map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
+  await newShop(page);
 
   await page.getByRole('button', { name: 'Add box' }).click();
-  await page.getByLabel('Add item').fill('Gold ring');
-  await page.getByLabel('Add item').press('Enter');
+  await addSellerItem(page, 'Gold ring');
   const stock = page.getByTestId('stock-Gold ring');
   for (let i = 0; i < 10; i++) await page.getByRole('button', { name: 'Add 1 Gold ring' }).click();
   await expect(stock).toHaveText('10 in stock');
@@ -385,12 +390,14 @@ test('Seller: sell, undo, book, pack, move between boxes, low stock (critical te
   // Item page: book 2, pack them, then move 3 to a new box.
   await page.getByRole('button', { name: /^Gold ring/ }).click();
   await page.getByLabel('How many').fill('2');
+  await page.getByRole('button', { name: /^More/ }).click(); // usability item 11: the rarer actions fold under More
   await page.getByRole('button', { name: 'Booked', exact: true }).click();
   await expect(page.getByTestId('item-stock')).toHaveText('8 in stock · 2 booked');
-  await page.getByRole('button', { name: 'Booked → Packed' }).click();
+  await page.getByRole('button', { name: 'Packed and sent' }).click();
   await expect(page.getByTestId('item-stock')).toHaveText('8 in stock');
   await page.getByLabel('Warn me when stock is at or below').fill('5');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByLabel('Warn me when stock is at or below').blur(); // usability item 18: saves on leaving the field
+  await expect(page.getByTestId('autosave')).toHaveText('Saved');
 
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Back' }).click();
@@ -434,22 +441,9 @@ test('item photos: camera button beside each item, thumbnail, large view, surviv
 test('Seller: make and share an in-stock picture (catalogue image, ADR-015)', async ({ page }) => {
   test.setTimeout(60_000);
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
-  await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
-  await page.getByRole('button', { name: /Selling stock/ }).click();
-  await page.getByRole('button', { name: 'Start' }).click();
-  const words = (await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts()).map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
+  await newShop(page);
   await page.getByRole('button', { name: 'Add box' }).click();
-  await page.getByLabel('Add item').fill('সোনার আংটি');
-  await page.getByLabel('Add item').press('Enter');
+  await addSellerItem(page, 'সোনার আংটি');
   await page.getByRole('button', { name: 'Add 1 সোনার আংটি' }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Add photo of সোনার আংটি' }).click();
@@ -484,7 +478,7 @@ test('change the recovery code; a new backup opens with the new code only (audit
   needsPersistentStorage(test.info().project.name);
   test.setTimeout(90_000);
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
-  const oldCode = await newHome(page);
+  const oldCode = await newHome(page, { code: true });
   await page.getByRole('button', { name: 'Add box' }).click();
   await page.getByLabel('Add item').fill('Passport');
   await page.getByLabel('Add item').press('Enter');
@@ -566,4 +560,89 @@ test('a forged /oauth link is refused and the token leaves the address bar (audi
   await expect(page.getByText("Google sign-in didn't finish.")).toBeVisible({ timeout: 10_000 });
   expect(page.url()).not.toContain('attacker-token');
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes('token')))).toEqual([]);
+});
+
+test('first launch goes straight to the list; the code banner appears at 3 boxes and opens the code setup (usability item 1)', async ({ page }) => {
+  await newHome(page);
+  for (let i = 1; i <= 3; i++) {
+    await page.getByRole('button', { name: 'Add box' }).first().click();
+    await expect(page.getByRole('heading', { name: `Box ${i}` })).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+  }
+  await expect(page.getByTestId('code-banner')).toBeVisible();
+  await page.getByTestId('code-banner').getByRole('button').click();
+  await passCodeQuiz(page);
+  await expect(page.getByText('Recovery code saved. You can now back up.')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Boxes' }).click();
+  await expect(page.getByTestId('code-banner')).toHaveCount(0);
+});
+
+test('Boxes screen prints labels; a box prints just its own label on plain A4 (usability item 3)', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
+  await newHome(page);
+  await page.getByRole('button', { name: 'Add box' }).click();
+  await page.getByRole('button', { name: 'Print this label' }).click();
+  await expect(page.getByRole('radio', { name: 'Only this box' })).toBeChecked();
+  await page.getByLabel('Label sheet').selectOption('A4CUT');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Make PDF' }).click();
+  expect((await dl).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Box 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('button', { name: 'Print labels' })).toBeVisible();
+});
+
+test('a box goes in a room with one tap, and deleting an item offers Undo (usability items 4, 6)', async ({ page }) => {
+  await newHome(page);
+  await page.getByRole('button', { name: 'Add box' }).click();
+  await page.getByTestId('room-chips').getByRole('button', { name: 'Kitchen' }).click();
+  await expect(page.getByTestId('room-chips').getByRole('button', { name: 'Kitchen' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Add item').fill('Kettle');
+  await page.getByLabel('Add item').press('Enter');
+  await page.getByRole('button', { name: 'Remove Kettle' }).click();
+  await expect(page.getByRole('list', { name: 'items' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('list', { name: 'items' })).toContainText('Kettle');
+});
+
+test('scan screen: no camera, type the box number instead (usability item 7)', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'camera permission denial is set up for Chromium only');
+  await page.context().clearPermissions();
+  await newHome(page);
+  await page.getByRole('button', { name: 'Add box' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Scan' }).click();
+  // Without a camera the type-in box shows under the message; with one, it is behind the "Can't scan?" link.
+  await page.getByRole('alert').or(page.getByRole('button', { name: /Can't scan\?/ })).first().waitFor();
+  await page.waitForTimeout(500);
+  if (!(await page.getByRole('alert').count())) await page.getByRole('button', { name: /Can't scan\?/ }).click();
+  await page.getByLabel(/Type the box number/).fill('1');
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByRole('heading', { name: 'Box 1' })).toBeVisible();
+});
+
+test('Seller: add an item with how many and price in one go (usability item 5)', async ({ page }) => {
+  await newShop(page);
+  await page.getByRole('button', { name: 'Add box' }).click();
+  await page.getByLabel('Item name').fill('Bangle');
+  await page.getByLabel('How many').fill('৫');
+  await page.getByLabel('Sale price (৳)').fill('250');
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await expect(page.getByTestId('stock-Bangle')).toHaveText('5 in stock');
+  await expect(page.getByRole('button', { name: 'Sell 1 Bangle' })).toHaveText('Sell 1');
+  await page.getByRole('button', { name: /^Bangle/ }).click();
+  await expect(page.getByLabel('Sale price (৳)')).toHaveValue('250');
+  await expect(page.getByRole('button', { name: 'New stock arrived' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Damaged', exact: true })).toHaveCount(0);
+});
+
+test('licence key box: a wrong key is refused with a plain message (usability item 15)', async ({ page }) => {
+  await newHome(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Enter licence key' }).click();
+  await expect(page.getByTestId('upgrade-price')).toContainText('A$12.95');
+  await page.getByRole('textbox', { name: 'Licence key', exact: true }).fill('not a key');
+  await page.getByRole('button', { name: 'Use this key' }).click();
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/doesn't look like a BoxTap key|can't check licence keys yet/);
 });

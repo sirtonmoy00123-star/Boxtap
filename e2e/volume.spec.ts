@@ -1,16 +1,6 @@
 // Removalist Phase 5: volume estimate, buffer, suggested truck, m³ / ft³, Bangla digits, and the volume list editor.
 import { test, expect, type Page } from '@playwright/test';
-
-async function passRecoveryCode(page: Page) {
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
-}
+import { addTrucks, fillRemovalistSetup } from './onboard';
 
 /** A Removalist business with the three example trucks (20, 30, 45 m³) and a job with 10 boxes and a sofa. */
 async function setup(page: Page) {
@@ -20,13 +10,9 @@ async function setup(page: Page) {
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
   await page.getByRole('button', { name: /Removalist business/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.getByLabel('Business name').fill('Fast Movers');
-  await page.getByLabel('Phone').fill('0400 111 222');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'I understand' }).click();
-  await passRecoveryCode(page);
-  await page.getByRole('button', { name: 'Start using BoxTap' }).click();
+  await fillRemovalistSetup(page);
+  // Trucks are added in Settings now (usability item 9), not during setup.
+  await addTrucks(page, [20, 30, 45], '/');
   await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'New job' }).first().click();
   await page.getByLabel('Customer name').fill('Ayesha Khan');

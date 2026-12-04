@@ -1,22 +1,11 @@
 // Removalist Phase 6: report PDFs, sharing (and its download fallback), the job CSV, crew mode with its PIN,
 // and the business logo (shown on reports only with the Pro preview build).
 import { test, expect, type Page } from '@playwright/test';
+import { fillRemovalistSetup } from './onboard';
 import { readFileSync } from 'node:fs';
 import { pdfImageCount, pdfPagesText } from '../src/core/pdf/pdfText';
 
 const PRO = process.env.PRO_E2E === '1';
-
-async function passRecoveryCode(page: Page, lang: 'en' | 'bn') {
-  const items = await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts();
-  const words = items.map((x) => x.replace(/^[\d০-৯]+\.\s*/, '').trim());
-  if (lang === 'en') await page.getByRole('button', { name: "I've written it down" }).click();
-  else await page.locator('button').filter({ hasNotText: /প্রিন্ট|Print/ }).last().click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const digits = (/[\d০-৯]+/.exec(label)?.[0] ?? '').replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
-    await page.getByLabel(label, { exact: true }).fill(words[Number(digits) - 1]!);
-  }
-  await page.locator('form button[type=submit]').click();
-}
 
 async function setup(page: Page, lang: 'en' | 'bn' = 'en') {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
@@ -26,13 +15,7 @@ async function setup(page: Page, lang: 'en' | 'bn' = 'en') {
   await page.getByRole('button', { name: lang === 'bn' ? /BoxTap-এ নতুন|নতুন/ : 'New to BoxTap' }).first().click();
   await page.getByRole('button', { name: lang === 'bn' ? /রিমুভালিস্ট/ : /Removalist business/ }).click();
   await page.getByRole('button', { name: lang === 'bn' ? /শুরু/ : 'Start' }).first().click();
-  await page.locator('input').nth(0).fill('Fast Movers');
-  await page.locator('input[type=tel]').fill('0400 111 222');
-  await page.locator('form button[type=submit]').click();
-  await page.getByRole('button', { name: lang === 'bn' ? 'পরবর্তী' : 'Next' }).click();
-  await page.getByRole('button', { name: lang === 'bn' ? 'বুঝেছি' : 'I understand' }).click();
-  await passRecoveryCode(page, lang);
-  await page.getByRole('button', { name: lang === 'bn' ? 'বাদ দিন, ট্রাক নেই' : 'Skip, no trucks' }).click();
+  await fillRemovalistSetup(page, lang);
 }
 
 async function newJobWithBoxes(page: Page, n: number) {
@@ -60,7 +43,16 @@ async function drawSignature(page: Page) {
 }
 
 /** Clicks a share row and returns the downloaded file's bytes and name. */
+/** The job's report rows sit behind one "Reports" row (usability item 10): open it when the row isn't shown. */
+async function openReports(page: Page) {
+  const reports = page.getByRole('button', { name: /^(Reports|রিপোর্ট)/ });
+  if (await reports.count() && (await reports.first().getAttribute('aria-expanded')) !== 'true') await reports.first().click();
+}
+
 async function download(page: Page, row: string | RegExp) {
+  const target = page.getByRole('button', { name: row });
+  await target.or(page.getByRole('button', { name: /^(Reports|রিপোর্ট)/ })).first().waitFor();
+  if (!(await target.count())) await openReports(page);
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: row }).click();
   const d = await dl;
@@ -137,6 +129,7 @@ test('sharing uses the share sheet with the file and a short message when the ph
   });
   await setup(page);
   await newJobWithBoxes(page, 1);
+  await openReports(page);
   await page.getByRole('button', { name: 'Job spreadsheet (CSV)' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)).toBe(1);
   const shared = await page.evaluate(() => (window as unknown as { __shared: { names: string[]; text: string }[] }).__shared[0]!);
@@ -179,8 +172,11 @@ test('crew mode: big buttons only, deleting is out of reach, the PIN is needed t
 
   await expect(page.getByRole('heading', { name: /^Crew · J-\d{4}$/ })).toBeVisible();
   const actions = page.getByTestId('crew-actions');
-  for (const name of ['Load', 'Unload', 'Condition · Pickup', 'Sign · Pickup', 'Call office']) {
-    const el = actions.getByRole(name === 'Call office' ? 'link' : 'button', { name, exact: true });
+  // Usability item 17: work order (pickup condition and signature first), Load/Unload show how far along they are.
+  const order = [/^Condition · Pickup$/, /^Sign · Pickup$/, /^Load( · |$)/, /^Unload( · |$)/];
+  await expect(actions.getByRole('button')).toHaveText(order);
+  for (const name of [...order, 'Call office']) {
+    const el = typeof name === 'string' ? actions.getByRole('link', { name, exact: true }) : actions.getByRole('button', { name });
     await expect(el).toBeVisible();
     expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(56);
   }
@@ -196,16 +192,16 @@ test('crew mode: big buttons only, deleting is out of reach, the PIN is needed t
     await expect(page.getByRole('button', { name: /Move job to Bin|Erase all data|Delete/ })).toHaveCount(0);
   }
   // The crew's own work still opens.
-  await actions.getByRole('button', { name: 'Load', exact: true }).click();
+  await actions.getByRole('button', { name: /^Load( · |$)/ }).click();
   await expect(page.getByRole('heading', { name: /^Loading · J-\d{4}$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('heading', { name: /^Crew · J-\d{4}$/ })).toBeVisible();
 
   // One tap to Bangla and back.
   await page.getByRole('button', { name: /^বাংলা/ }).click();
-  await expect(page.getByTestId('crew-actions').getByRole('button', { name: 'মাল তোলা', exact: true })).toBeVisible();
+  await expect(page.getByTestId('crew-actions').getByRole('button', { name: /^মাল তোলা( · |$)/ })).toBeVisible();
   await page.getByRole('button', { name: /^English/ }).click();
-  await expect(page.getByTestId('crew-actions').getByRole('button', { name: 'Load', exact: true })).toBeVisible();
+  await expect(page.getByTestId('crew-actions').getByRole('button', { name: /^Load( · |$)/ })).toBeVisible();
 
   if (!(browserName === 'webkit' && process.platform === 'win32')) {
     await page.reload();

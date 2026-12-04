@@ -105,6 +105,10 @@ export function undoStock(ctx: Ctx, movementId: string): Movement {
     if (Date.parse(ctx.now()) - Date.parse(m.happenedAt) > 24 * 3600 * 1000) throw new Error('can only undo within 24 hours');
     const it = getItem(ctx, m.itemId)!;
     if (it.reserved - m.reservedDelta < 0) throw new Error("can't undo: that booked stock has already changed");
+    // Audit A4: an undo that takes stock away (a restock, return or count) may not leave less than is booked.
+    if (m.onHandDelta > 0 && it.onHand - m.onHandDelta < it.reserved - m.reservedDelta) {
+      throw new Error(`can't undo: ${it.reserved} of this are booked`);
+    }
     const id = insertMovement(ctx, { workspaceId: it.workspaceId, itemId: m.itemId, onHand: -m.onHandDelta, reserved: -m.reservedDelta, reason: 'undo', reversesId: m.id });
     return getMovement(ctx, id)!;
   });

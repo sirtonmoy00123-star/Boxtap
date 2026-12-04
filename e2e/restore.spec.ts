@@ -3,6 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { statSync } from 'node:fs';
 import { needsPersistentStorage } from './env';
+import { setUpCode } from './onboard';
 
 async function newHome(page: Page): Promise<string> {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
@@ -10,15 +11,11 @@ async function newHome(page: Page): Promise<string> {
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
-  const words = (await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts()).map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
-  return words.join(' ');
+  // A backup needs the recovery code, which is now set up from Settings (usability item 1).
+  const code = await setUpCode(page);
+  await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
+  return code;
 }
 
 /** A big, noisy photo (it doesn't shrink much), different for each box. */

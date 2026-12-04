@@ -10,14 +10,15 @@ async function newShop(page: Page) {
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
   await page.getByRole('button', { name: /Selling stock/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
-  const words = (await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts()).map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of await page.locator('label span').allInnerTexts()) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
+}
+
+/** Seller "add item" (usability item 5): name and how many (0, so stock starts at zero as before). */
+async function addSellerItem(page: Page, name: string) {
+  await page.getByLabel('Item name').fill(name);
+  await page.getByLabel('How many').fill('0');
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await expect(page.getByLabel('Item name')).toHaveValue('');
 }
 
 test('free sellers see the upgrade screen for Orders and Reports', async ({ page }) => {
@@ -32,15 +33,14 @@ test('Pro: cost price, an order that books and packs stock, then the report show
   test.setTimeout(60_000);
   await newShop(page);
   await page.getByRole('button', { name: 'Add box' }).click();
-  await page.getByLabel('Add item').fill('Ring');
-  await page.getByLabel('Add item').press('Enter');
+  await addSellerItem(page, 'Ring');
   await page.getByRole('button', { name: /^Ring/ }).click();
   await page.getByLabel('How many').fill('5');
-  await page.getByRole('button', { name: 'Restock', exact: true }).click();
+  await page.getByRole('button', { name: 'New stock arrived', exact: true }).click();
   await page.getByLabel('Sale price (৳)').fill('1000');
   await page.getByLabel('Cost price (what you paid)').fill('600');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Saved|wrong/ })).toBeVisible();
+  await page.getByLabel('Cost price (what you paid)').blur(); // usability item 18: saves on leaving the field
+  await expect(page.getByTestId('autosave')).toHaveText('Saved');
   await page.reload();
   await expect(page.getByLabel('Sale price (৳)')).toHaveValue('1000');
   await page.getByRole('button', { name: 'Back' }).click();
@@ -77,14 +77,13 @@ test('Pro: add a variant (size) with its own stock', async ({ page }) => {
   test.skip(!PRO, 'needs a VITE_PREVIEW_PAID_PLANS=1 build');
   await newShop(page);
   await page.getByRole('button', { name: 'Add box' }).click();
-  await page.getByLabel('Add item').fill('Ring');
-  await page.getByLabel('Add item').press('Enter');
+  await addSellerItem(page, 'Ring');
   await page.getByRole('button', { name: /^Ring/ }).click();
   await page.getByLabel('New variant, e.g. Size 8').fill('Size 8');
   await page.getByRole('button', { name: 'Add variant' }).click();
   await expect(page.getByRole('heading', { name: 'Ring · Size 8' })).toBeVisible();
   await page.getByLabel('How many').fill('4');
-  await page.getByRole('button', { name: 'Restock', exact: true }).click();
+  await page.getByRole('button', { name: 'New stock arrived', exact: true }).click();
   await expect(page.getByRole('list', { name: 'variants' })).toContainText('Size 8');
   await expect(page.getByText('All variants: 4 in stock')).toBeVisible();
 });
@@ -96,14 +95,6 @@ test('Move Pass (preview): family and insurance lists download as PDFs', async (
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
   await page.getByRole('button', { name: 'New to BoxTap' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByTestId('recovery-code').getByRole('listitem')).toHaveCount(12);
-  const words = (await page.getByTestId('recovery-code').getByRole('listitem').allInnerTexts()).map((x) => x.replace(/^\d+\.\s*/, '').trim());
-  await page.getByRole('button', { name: "I've written it down" }).click();
-  for (const label of (await page.locator('label span').allInnerTexts()).filter((l) => l.startsWith('Word '))) {
-    const n = Number(/Word (\d+)/.exec(label)?.[1]);
-    await page.getByLabel(label, { exact: true }).fill(words[n - 1]!);
-  }
-  await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Add box' }).click();
   await page.getByLabel('Add item').fill('রাইস কুকার');

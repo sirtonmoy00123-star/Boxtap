@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context';
 import { navigate } from '../router';
-import { Printer, Trash2, TriangleAlert } from 'lucide-react';
+import { KeyRound, Printer, Trash2, TriangleAlert } from 'lucide-react';
 import { Button, Field, Group, Icon, Page, Row, inputClass } from '../ui';
 import { isValidRecoveryCode, newRecoveryCode, normaliseRecoveryCode, WrongCodeError, BadFileError, FutureVersionError } from '../../core/backup/crypto';
 import { changeRecoveryCode, checkRecoveryCode, createBackupFile, deliverFile, hasBackupKey, replaceRecoveryCode, restoreBackupFile, setUpBackupKey } from '../../core/backup/backupFile';
@@ -63,7 +63,7 @@ export function RecoveryCodeSetup({ db, t, onDone, apply }: { db: Db; t: T; onDo
       <h1 className="text-large-title font-bold">{t('code.title')}</h1>
       <p className="text-text-2">{t('code.explain')}</p>
       <ol className="grid grid-cols-2 gap-2 rounded-md border border-separator p-3 font-mono text-headline sm:grid-cols-3" data-testid="recovery-code">
-        {words.map((w, i) => <li key={i}><span className="text-text-2">{i + 1}.</span> {w}</li>)}
+        {words.map((w, i) => <li key={i}><span className="text-text-2">{t('code.wordNo', { n: i + 1 })}</span> {w}</li>)}
       </ol>
       <Button variant="secondary" onClick={() => window.print()}>{t('code.print')}</Button>
       <Button onClick={() => setStep('confirm')}>{t('code.written')}</Button>
@@ -115,7 +115,9 @@ export function Settings() {
   const { db, t, date, toast, setWorkspace, workspace, showUpgrade } = useApp();
   const [last, setLast] = useState<string | null>(null);
   const [ready, setReady] = useState<boolean | null>(null);
-  const [mode, setMode] = useState<'main' | 'restore' | 'setup' | 'driveRestore' | 'changeCode' | 'newCode'>('main');
+  // /settings?setup=1 (from the "set up your recovery code" banner) opens the code setup straight away.
+  const [mode, setMode] = useState<'main' | 'restore' | 'setup' | 'driveRestore' | 'changeCode' | 'newCode'>(
+    () => (new URLSearchParams(location.search).get('setup') === '1' ? 'setup' : 'main'));
   const [oldCode, setOldCode] = useState('');
   const [codeStep, setCodeStep] = useState<'old' | 'new'>('old');
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -159,7 +161,14 @@ export function Settings() {
       </div>
     );
   }
-  if (mode === 'setup') return <div className="mx-auto max-w-md px-6 py-8 pt-[max(2rem,env(safe-area-inset-top))]"><RecoveryCodeSetup db={db} t={t} onDone={() => setMode('main')} /></div>;
+  if (mode === 'setup') {
+    return (
+      <div className="mx-auto max-w-md px-6 py-8 pt-[max(2rem,env(safe-area-inset-top))]">
+        <RecoveryCodeSetup db={db} t={t} onDone={() => { if (location.search) history.replaceState(null, '', '/settings'); setMode('main'); toast(t('code.ready')); }} />
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => { if (location.search) history.replaceState(null, '', '/settings'); setMode('main'); }}>{t('code.later')}</Button>
+      </div>
+    );
+  }
   const afterRestore = async (msg: string) => {
     const list = await db.listWorkspaces();
     setWorkspace(list[0] ?? null);
@@ -231,7 +240,8 @@ export function Settings() {
         const at = new Date().toISOString();
         await db.markBackedUp(at);
         setLast(at);
-        toast(t('settings.backupDone'));
+        // Usability review item 8: say where the file went and what to do with it.
+        toast(how === 'downloaded' ? t('settings.backupDownloaded', { name: f.name }) : t('settings.backupDone'));
       }
     } catch (e) {
       toast(t('error.generic', { msg: (e as Error).message }));
@@ -245,8 +255,9 @@ export function Settings() {
     <Page title={t('settings.title')}>
       <ListSettings />
       {workspace?.type === 'removalist' && <RemovalistSettingsRows />}
+      {/* Usability review item 16: grouped as Backup and restore · Print and share · Other, instead of one long mix. */}
       <section className="mt-6">
-        <h2 className="px-4 pb-1.5 text-footnote text-text-2">{t('settings.backup')}</h2>
+        <h2 className="px-4 pb-1.5 text-footnote text-text-2">{t('settings.backupRestore')}</h2>
         <div className="rounded-md bg-surface p-4">
           <p className="flex items-center gap-2 text-subhead text-text-2" data-testid="last-backup">
             {!last && <Icon as={TriangleAlert} size={18} className="text-warning" />}
@@ -255,21 +266,31 @@ export function Settings() {
           {ready === false
             ? <Button className="mt-3 w-full" onClick={() => setMode('setup')}>{t('settings.setupBackup')}</Button>
             : <Button className="mt-3 w-full" onClick={backup} disabled={busy || !ready}>{t('settings.backupNow')}</Button>}
+          {ready === false && <p className="pt-2 text-footnote text-text-2">{t('settings.setupBackupHint')}</p>}
         </div>
       </section>
+      <DriveSettings onRestore={(f) => { setDriveFolder(f); setMode('driveRestore'); }} />
       <Group>
         <Row title={t('settings.restore')} onClick={() => setMode('restore')} />
         {ready && <Row title={t('code.change')} onClick={() => setMode('changeCode')} />}
         {ready && <Row title={t('code.lost')} onClick={() => { if (confirm(t('code.lostConfirm'))) setMode('newCode'); }} />}
-        {!isInstalled() && <Row title={t('install.settings')} onClick={() => setGuide(true)} />}
       </Group>
-      {guide && <InstallGuide onClose={() => setGuide(false)} />}
-      <DriveSettings onRestore={(f) => { setDriveFolder(f); setMode('driveRestore'); }} />
-      <Group title={t('settings.more')}>
+      <Group title={t('settings.printShare')}>
         {/* Removalist: job labels are printed from the job; this row prints blank spare labels. */}
         <Row title={t('labels.title')} lead={<Icon as={Printer} className="text-text-2" />} onClick={() => navigate('/labels')} />
-        <Row title={t('bin.title')} detail={t('settings.binHint')} lead={<Icon as={Trash2} className="text-text-2" />} onClick={() => navigate('/bin')} />
+        {workspace?.type === 'home' && <>
+          <Row title={t('lists.removalist')} disabled={busy} onClick={() => shareList('removalist')} />
+          <Row title={t('lists.family')} disabled={busy} onClick={() => shareList('family')} />
+          <Row title={t('lists.insurance')} disabled={busy} onClick={() => shareList('insurance')} />
+        </>}
+        <Row title={t('settings.exportCsv')} onClick={exportCsv} />
       </Group>
+      <Group title={t('settings.other')}>
+        {!isInstalled() && <Row title={t('install.settings')} onClick={() => setGuide(true)} />}
+        <Row title={t('bin.title')} detail={t('settings.binHint')} lead={<Icon as={Trash2} className="text-text-2" />} onClick={() => navigate('/bin')} />
+        <Row title={t('licence.title')} lead={<Icon as={KeyRound} className="text-text-2" />} onClick={() => showUpgrade('key')} />
+      </Group>
+      {guide && <InstallGuide onClose={() => setGuide(false)} />}
       {workspace?.type === 'seller' && (
         <div className="mt-6 rounded-md bg-surface px-4">
           <label className="flex min-h-11 items-center gap-3 py-2">
@@ -279,16 +300,6 @@ export function Settings() {
           </label>
         </div>
       )}
-      {workspace?.type === 'home' && (
-        <Group title={t('lists.title')}>
-          <Row title={t('lists.removalist')} disabled={busy} onClick={() => shareList('removalist')} />
-          <Row title={t('lists.family')} disabled={busy} onClick={() => shareList('family')} />
-          <Row title={t('lists.insurance')} disabled={busy} onClick={() => shareList('insurance')} />
-        </Group>
-      )}
-      <Group title={t('settings.data')}>
-        <Row title={t('settings.exportCsv')} onClick={exportCsv} />
-      </Group>
       <Group>
         <Row title={t('settings.erase')} tone="danger" chevron={false} onClick={eraseAll} />
       </Group>

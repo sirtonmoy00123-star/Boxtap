@@ -1,18 +1,13 @@
-// Settings → add a Removalist list: the same onboarding as first launch. The recovery code belongs to the phone,
-// so its step is skipped when this phone already has a backup key (plan §3 C4).
-import { useEffect, useState } from 'react';
+// Settings → add a Removalist list: the same one-screen setup as first launch. The recovery code belongs to the
+// phone and is set up at the first backup (usability review item 1).
 import { useApp } from '../../context';
 import { navigate } from '../../router';
-import { hasBackupKey } from '../../../core/backup/backupFile';
 import { RemovalistSetup } from './Setup';
 
 export function AddRemovalistPage() {
   const { db, workspace, setWorkspace } = useApp();
-  const [needCode, setNeedCode] = useState<boolean | null>(null);
-  useEffect(() => { void hasBackupKey(db).then((has) => setNeedCode(!has)); }, [db]);
-  if (needCode === null) return null;
   return (
-    <RemovalistSetup db={db} lang={workspace?.language ?? 'en'} needCode={needCode}
+    <RemovalistSetup db={db} lang={workspace?.language ?? 'en'}
       onCancel={() => navigate('/settings')}
       onDone={(ws) => { setWorkspace(ws); navigate('/', true); }} />
   );
