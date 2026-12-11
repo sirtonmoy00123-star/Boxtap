@@ -16,7 +16,10 @@ export function InstallGuide({ onClose }: { onClose: () => void }) {
   return (
     <Sheet labelledBy="install-title">
       <div>
-        <h2 id="install-title" className="text-title2 font-semibold">{t('install.title')}</h2>
+        <div className="flex items-center gap-3">
+          <img src="/icons/baksho.svg" alt="" width={48} height={48} className="h-12 w-12 shrink-0" />
+          <h2 id="install-title" className="text-title2 font-semibold">{t('install.title')}</h2>
+        </div>
         <p className="mt-2 text-text-2">{t('install.why')}</p>
         {p === 'ios' ? (
           iosNotSafari ? <p className="mt-3 font-medium">{t('install.iosChrome')}</p> : (

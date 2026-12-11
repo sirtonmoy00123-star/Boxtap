@@ -7,6 +7,7 @@ import type { Workspace } from '../core/repo';
 import { AppContext, makeDate, makeNum, makeT, type AppState, type ToastAction } from './context';
 import { navigate, useRoute } from './router';
 import { Banner, BannerAction, Button, TabBar, type Tab } from './ui';
+import { Logo } from './Logo';
 import { InstallGuide } from './screens/Install';
 import { Bookmark, DoorOpen, Package, Settings as SettingsIcon, Truck } from 'lucide-react';
 import { platform } from '../core/pwa/install';
@@ -164,6 +165,7 @@ export function App() {
     const msg = { loading: t('boot.loading'), otherTab: t('boot.otherTab'), lost: t('boot.lost'), failed: t('boot.failed') }[boot.s];
     return (
       <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center" data-boot={boot.s}>
+        <Logo className="mb-2 h-14 self-center" />
         <p className="text-headline">{msg}</p>
         {boot.s === 'failed' && <p className="text-subhead text-text-2">{boot.msg}</p>}
         {boot.s === 'failed' && (

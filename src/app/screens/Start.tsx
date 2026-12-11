@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useApp, makeT } from '../context';
 import { Button, Field, inputClass } from '../ui';
+import { Logo } from '../Logo';
 import type { Lang } from '../../i18n/i18n';
 import { RestoreFile } from './Backup';
 import { DriveRestore } from './Drive';
@@ -41,6 +42,7 @@ export function Start() {
   if (step === 'choose') {
     return (
       <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6">
+        <Logo className="mb-2 h-14 self-start" />
         <h1 className="text-large-title font-bold">{t('start.title')}</h1>
         <p className="text-text-2">{t('start.subtitle')}</p>
         <Button onClick={() => setStep('setup')}>{t('start.new')}</Button>

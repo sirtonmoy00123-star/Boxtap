@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../context';
 import { navigate } from '../router';
 import { Button, Sheet, Page, inputClass } from '../ui';
+import { Logo } from '../Logo';
 import { WorkerError } from '../../core/db/client';
 import { DEFAULT_CONFIG } from '../../core/licensing/can';
 import type { BinBox, BinItem, BinJob, Box } from '../../core/repo';
@@ -116,6 +117,7 @@ export function NoDataLabel() {
   const { t } = useApp();
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6 text-center">
+      <Logo className="mb-2 h-14 self-center" />
       <h1 className="text-large-title font-semibold">{t('label.noData')}</h1>
       <Button onClick={() => navigate('/', true)}>{t('label.openApp')}</Button>
     </div>

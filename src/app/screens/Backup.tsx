@@ -11,6 +11,7 @@ import { DriveRestore, DriveSettings } from './Drive';
 import { ListSettings } from './Lists';
 import { RemovalistSettingsRows } from './removalist/Settings';
 import { InstallGuide } from './Install';
+import { Logo } from '../Logo';
 import { isInstalled } from '../../core/pwa/install';
 import { removePhotoFile } from '../../core/photos/store';
 import { clearBackupKey } from '../../core/backup/keystore';
@@ -303,6 +304,7 @@ export function Settings() {
       <Group>
         <Row title={t('settings.erase')} tone="danger" chevron={false} onClick={eraseAll} />
       </Group>
+      <div className="mt-8 flex justify-center"><Logo className="h-8" /></div>
     </Page>
   );
 }
