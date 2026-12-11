@@ -1,34 +1,34 @@
-// Generates placeholder app icons (blue tile with a white box outline). Replace with real artwork later.
-import { deflateSync, crc32 } from 'node:zlib';
-import { writeFileSync, mkdirSync } from 'node:fs';
+// Makes the app icons in public/icons from the logo files in brand/. Run after changing the logo:
+//   npx tsx tools/make-icons.ts
+// If an icon's picture changes, rename the files too (here, vite.config.ts and index.html): Chrome only refreshes an
+// installed app's icon when its address changes.
+import { chromium } from '@playwright/test';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-function png(size: number): Buffer {
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  const inBox = (x: number, y: number) => {
-    const m = size * 0.25, w = size * 0.07;
-    const lx = x >= m && x <= size - m, ly = y >= m && y <= size - m;
-    const edge = (Math.abs(x - m) < w || Math.abs(x - (size - m)) < w) && ly
-      || (Math.abs(y - m) < w || Math.abs(y - (size - m)) < w || Math.abs(y - size * 0.42) < w / 2) && lx;
-    return edge;
-  };
-  for (let y = 0; y < size; y++) {
-    raw[y * (size * 4 + 1)] = 0;
-    for (let x = 0; x < size; x++) {
-      const o = y * (size * 4 + 1) + 1 + x * 4;
-      const white = inBox(x, y);
-      raw[o] = white ? 255 : 29; raw[o + 1] = white ? 255 : 78; raw[o + 2] = white ? 255 : 216; raw[o + 3] = 255;
-    }
-  }
-  const chunk = (type: string, data: Buffer) => {
-    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-    const td = Buffer.concat([Buffer.from(type), data]);
-    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td) >>> 0);
-    return Buffer.concat([len, td, crc]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 6;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-}
+const app = readFileSync('brand/baksho-app-icon.svg', 'utf8');
+const glyph = /<path[\s\S]*(?=<\/g>)/.exec(app)?.[0];
+if (!glyph) throw new Error('brand/baksho-app-icon.svg: mark not found');
+
+/** The mark on an edge-to-edge square, for systems that cut their own icon shape. */
+const square = (scale: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024"><rect width="120" height="120" fill="#0F4C5C"/><g transform="translate(60 60) scale(${scale}) translate(-60 -60)">${glyph}</g></svg>\n`;
+writeFileSync('brand/baksho-icon-maskable.svg', square(0.66)); // the whole mark stays in Android's safe circle (80%)
+writeFileSync('brand/baksho-apple-touch.svg', square(0.72));
+
 mkdirSync('public/icons', { recursive: true });
-for (const s of [192, 512]) writeFileSync(`public/icons/icon-${s}.png`, png(s));
+writeFileSync('public/icons/baksho.svg', app);
+const browser = await chromium.launch();
+const page = await browser.newPage();
+for (const [source, name, size] of [
+  ['baksho-app-icon', 'baksho-192', 192],
+  ['baksho-app-icon', 'baksho-512', 512],
+  ['baksho-app-icon', 'baksho-favicon-32', 32],
+  ['baksho-icon-maskable', 'baksho-maskable-192', 192],
+  ['baksho-icon-maskable', 'baksho-maskable-512', 512],
+  ['baksho-apple-touch', 'baksho-apple-touch-180', 180],
+] as const) {
+  await page.setViewportSize({ width: size, height: size });
+  await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${readFileSync(`brand/${source}.svg`, 'utf8')}`);
+  await page.screenshot({ path: `public/icons/${name}.png`, omitBackground: true });
+}
+await browser.close();
 console.log('icons written');

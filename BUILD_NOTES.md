@@ -889,3 +889,7 @@ The owner chose the name **Baksho** (Bangla UI: বাক্স, or "বাক�
 - Google Drive: the "BoxTap Backup" folder name, which the app searches for. Texts that point users at that folder still quote it.
 - Labels: the `https://boxtap.app/b/` QR prefix.
 - Deployment: the Worker and package name `boxtap`.
+
+## Logo (2026-12-11, branch `baksho-logo`)
+
+The owner's logo files are in `brand/`. `npx tsx tools/make-icons.ts` makes the app icons in `public/icons` from them (including the two edge-to-edge versions, `baksho-icon-maskable.svg` and `baksho-apple-touch.svg`). The icons got new file names so that installed Android apps pick up the new picture. In the app, `src/app/Logo.tsx` shows the logo on the Start, loading/problem and scanned-label screens and at the bottom of Settings; the install sheet shows the app icon. Printed labels have no logo: they do not carry the app name, and job labels carry the mover's own business name or logo.
