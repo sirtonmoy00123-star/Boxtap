@@ -27,7 +27,7 @@ export async function* pack(entries: Iterable<Entry> | AsyncIterable<Entry>): As
 }
 
 export async function unpack(bytes: Uint8Array): Promise<Entry[]> {
-  if (fromUtf8(bytes.subarray(0, 5)) !== 'BTPK1') throw new Error('not a BoxTap backup payload');
+  if (fromUtf8(bytes.subarray(0, 5)) !== 'BTPK1') throw new Error('not a Baksho backup payload');
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out: Entry[] = [];
   let off = 5;
@@ -77,7 +77,7 @@ export async function unpackStream(chunks: AsyncIterable<Uint8Array>, onEntry: (
       off++;
       if (!started) {
         if (head.length === 5) {
-          if (fromUtf8(head) !== 'BTPK1') throw new Error('not a BoxTap backup payload');
+          if (fromUtf8(head) !== 'BTPK1') throw new Error('not a Baksho backup payload');
           started = true;
           head = new Uint8Array(0);
         }

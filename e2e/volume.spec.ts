@@ -7,7 +7,7 @@ async function setup(page: Page) {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: /Removalist business/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await fillRemovalistSetup(page);

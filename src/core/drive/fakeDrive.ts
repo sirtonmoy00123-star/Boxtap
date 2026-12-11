@@ -1,4 +1,4 @@
-// Test double for the small part of Drive API v3 that BoxTap uses. Mirrors the documented behaviour the design
+// Test double for the small part of Drive API v3 that Baksho uses. Mirrors the documented behaviour the design
 // relies on: generateIds, create-with-id returning 409 when reused, trashed=false queries, appProperties.
 // Real-API behaviour a fake can't copy (listing lag, exact 403 reasons) is for the nightly real-API suite.
 

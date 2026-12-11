@@ -10,7 +10,7 @@ web
 
 ## Users
 
-BoxTap has three modes, one per audience. When their needs conflict, **Home movers come first** (owner decision, 29 Nov 2026).
+Baksho has three modes, one per audience. When their needs conflict, **Home movers come first** (owner decision, 29 Nov 2026).
 
 - **Home (primary):** Australian households moving house or keeping things in storage. They pack, label and later need to find an item without opening every box, often on a phone, mid-move, in a garage or new house.
 - **Seller:** Bangladeshi jewellery sellers who keep stock in boxes and need to know what is in stock, in which box, in about 3 seconds; they sell, restock and share stock pictures to WhatsApp/Messenger. Often on budget Android phones, often in Bangla.
@@ -24,7 +24,7 @@ Know what is in every box without opening it. Each box gets a QR label; scanning
 
 Local-first and owner-controlled (confirmed by owner):
 
-- All data lives on the user's own phone, in the browser (SQLite in OPFS); it works offline and nothing is stored on a BoxTap server.
+- All data lives on the user's own phone, in the browser (SQLite in OPFS); it works offline and nothing is stored on a Baksho server.
 - Optional backup goes to the user's **own** Google Drive, encrypted, restorable on a new phone with a 12-word recovery code. A `.btbak` backup file is the fallback.
 - QR box labels printed from the app link straight to a box.
 - Distributed from the owner's own website, no app stores, no paid backend; fixed running cost about US$15 a year. Licences are signed keys sent manually by the owner.
@@ -41,13 +41,13 @@ Local-first and owner-controlled (confirmed by owner):
 - Stack: Vite + React 18 + TypeScript, Tailwind 4, `lucide-react` icons, SQLite WASM, `pdf-lib`, `zxing-wasm` scanner; static hosting on Cloudflare (Wrangler). Data and stock are an append-only ledger; schema changes go through migrations checked on restore.
 - Plans: free limits (12 boxes Home, 50 items Seller, 2 active jobs Removalist); paid Move Pass, Seller Pro and Removalist Pro. Viewing, search, backup, restore and restoring from the Bin are never gated.
 - Terminology to keep: box, item, room, "Where is it?", Bin (30 days), label code, Move (Packed / Arrived / Unpacked), Fragile, Open first, Low stock, Booked, job (`J-0042`), piece, crew mode, sign-off.
-- The recovery code is never stored on the device; the app must say plainly that nobody, including BoxTap, can recover it.
+- The recovery code is never stored on the device; the app must say plainly that nobody, including Baksho, can recover it.
 - Crew mode's PIN is a lock against casual use, not security; the UI must not claim more.
 - Removalist Phases 1–5 are built on `feature/removalist-mode`; later phases wait for the owner's go. Pricing in ৳ for Removalist Pro is undecided.
 
 ## Brand Commitments
 
-- Name: **BoxTap**.
+- Name: **Baksho**.
 - Voice: plain, short, sentence-case English; full Bangla translation with Bangla digits in Bangla mode. All text lives in translation files. Dates like "26 Nov 2026".
 - Never colour alone for status (Fragile, Open first, Low stock, Not backed up always pair an icon and a word). Printed labels are black on white.
 - Borrow Apple's interface principles, never its brand (no Apple logos, SF Symbols files, shipped SF Pro, or fake iOS dialogs).

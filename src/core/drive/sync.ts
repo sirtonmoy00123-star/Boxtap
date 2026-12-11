@@ -8,7 +8,7 @@ import { bytesToHex } from '../util/encoding';
 import type { RestoreResult } from '../db/protocol';
 
 export const ROOT_NAME = 'BoxTap Backup';
-const README = 'Encrypted BoxTap backup. Restore at boxtap.app with your 12-word recovery code.\n';
+const README = 'Encrypted Baksho backup. Restore at boxtap.app with your 12-word recovery code.\n';
 
 export type LinkStatus = 'ok' | 'needs_signin' | 'quota_full' | 'lock_lost' | 'disconnected' | 'folder_trashed' | 'folder_missing';
 export interface LinkState {
@@ -230,10 +230,10 @@ export class DriveSync {
    */
   async restore(folderId: string, recoveryCode: string, googleEmail: string, snapshotId?: string): Promise<RestoreResult> {
     const sub = await this.subfolders(folderId);
-    if (!sub.snapshots) throw new Error('This BoxTap backup folder has no snapshots');
+    if (!sub.snapshots) throw new Error('This Baksho backup folder has no snapshots');
     const { snaps } = await this.listSnapshots(sub.snapshots.id);
     const pick = snapshotId ? snaps.find((s) => s.id === snapshotId) : newest(snaps);
-    if (!pick) throw new Error('This BoxTap backup folder has no snapshots');
+    if (!pick) throw new Error('This Baksho backup folder has no snapshots');
     const file = await this.api.download(pick.id);
     const { header } = readHeader(file);
     const plain = await collect(decryptFile(file, recoveryCode, { maxSchema: this.host.schemaVersion }));

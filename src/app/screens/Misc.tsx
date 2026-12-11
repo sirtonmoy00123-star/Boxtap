@@ -111,7 +111,7 @@ export function LabelRoute({ code }: { code: string }) {
   );
 }
 
-/** Shown when the browser holds no BoxTap data at all. */
+/** Shown when the browser holds no Baksho data at all. */
 export function NoDataLabel() {
   const { t } = useApp();
   return (

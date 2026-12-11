@@ -1,6 +1,6 @@
 // /oauth: receives Google's full-page sign-in answer (audit B17). Loads nothing but this file. The token is removed
 // from the address bar before anything else, accepted only for a pending sign-in with the same state, checked to be
-// issued for BoxTap's own client, then handed to the app through sessionStorage (same tab, seconds only).
+// issued for Baksho's own client, then handed to the app through sessionStorage (same tab, seconds only).
 import { KEY_CLIENT, KEY_RETURN, KEY_STATE, KEY_TOKEN, parseRedirect } from '../core/drive/oauthRedirect';
 
 const hash = location.hash;

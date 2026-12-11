@@ -16,7 +16,7 @@ async function newRemovalist(page: Page) {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: /Removalist business/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await fillRemovalistSetup(page);
@@ -45,7 +45,7 @@ async function addBox(page: Page, piece = false, name?: string): Promise<string>
 
 const scan = (page: Page, code: string) => page.evaluate((c) => (window as unknown as { __boxtapScan: (t: string) => void }).__boxtapScan(`https://boxtap.app/b/${c}`), code);
 
-test('load and unload check: counter, Already loaded, wrong job, not BoxTap, manual tick, missing reasons, status', async ({ page }) => {
+test('load and unload check: counter, Already loaded, wrong job, not Baksho, manual tick, missing reasons, status', async ({ page }) => {
   test.skip(!SCAN, 'needs a VITE_E2E_SCAN_HOOK=1 build (SCAN_E2E=1)');
   await newRemovalist(page);
   // Another job with a box, for the wrong-job warning.
@@ -79,9 +79,9 @@ test('load and unload check: counter, Already loaded, wrong job, not BoxTap, man
   await scan(page, otherBox);
   await expect(page.getByRole('alert')).toHaveText('This is Box 1 of J-0001, Brown');
   await page.evaluate(() => (window as unknown as { __boxtapScan: (t: string) => void }).__boxtapScan('https://example.com/not-a-label'));
-  await expect(page.getByRole('alert')).toHaveText("That code isn't a BoxTap label.");
+  await expect(page.getByRole('alert')).toHaveText("That code isn't a Baksho label.");
   await scan(page, 'ZZZZZZZZZZ');
-  await expect(page.getByRole('alert')).toHaveText("This box isn't in your BoxTap.");
+  await expect(page.getByRole('alert')).toHaveText("This box isn't in your Baksho.");
   await expect(counter).toHaveText('2 of 4 loaded');
 
   // Damaged label on the sofa: tick by hand.

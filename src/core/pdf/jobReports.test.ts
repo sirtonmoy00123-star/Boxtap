@@ -145,7 +145,7 @@ describe('job report PDFs', () => {
       expect(lines).toContain('Ayesha Khan');
       expect(lines.at(-1)).toBe(`Page ${i + 1} of ${pages.length}`);
     });
-    expect(reportFileName('pickup', 'J-0001')).toBe('BoxTap-J-0001-condition-pickup.pdf');
+    expect(reportFileName('pickup', 'J-0001')).toBe('Baksho-J-0001-condition-pickup.pdf');
   });
 
   it('every report builds, including the hand and warning marks', async () => {

@@ -1,5 +1,5 @@
 // Minimal Drive API v3 client over fetch (ARCHITECTURE §4: no Google client library beyond sign-in).
-// Scope drive.file: BoxTap only sees files it created. The token lives in memory and only in the
+// Scope drive.file: Baksho only sees files it created. The token lives in memory and only in the
 // Authorization header (SECURITY_MODEL §2).
 import { utf8 } from '../util/encoding';
 

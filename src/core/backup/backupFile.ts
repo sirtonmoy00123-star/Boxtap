@@ -15,7 +15,7 @@ import type { Photo } from '../repo/photos';
 
 interface StoredWrapped { keyId: string; wrapped: WrappedKey }
 
-/** Setup for "New to BoxTap": make the key, keep only the wrapped blob and a non-extractable copy. */
+/** Setup for "New to Baksho": make the key, keep only the wrapped blob and a non-extractable copy. */
 export async function setUpBackupKey(db: Db, recoveryCode: string): Promise<void> {
   const km = await createKeyMaterial(recoveryCode);
   await saveBackupKey({ keyId: km.keyId, cryptoKey: await importBackupKey(km.raw) });
@@ -85,7 +85,7 @@ export async function createBackupFile(db: Db): Promise<File> {
     parts.push(new Uint8Array(c));
   }
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const file = new File(parts, `BoxTap-backup-${stamp}.btbak`, { type: 'application/octet-stream' });
+  const file = new File(parts, `Baksho-backup-${stamp}.btbak`, { type: 'application/octet-stream' });
   return file;
 }
 

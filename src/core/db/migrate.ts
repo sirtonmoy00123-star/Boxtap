@@ -13,7 +13,7 @@ export interface SqlDb {
 
 export class FutureSchemaError extends Error {
   constructor(public readonly found: number) {
-    super(`schema_version ${found} is newer than this app (${SCHEMA_VERSION}); update BoxTap first`);
+    super(`schema_version ${found} is newer than this app (${SCHEMA_VERSION}); update Baksho first`);
   }
 }
 

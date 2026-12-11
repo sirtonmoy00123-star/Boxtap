@@ -1,4 +1,4 @@
-# BoxTap build notes
+# Baksho build notes
 
 Living record of the implementation against `boxtap-architecture/IMPLEMENTATION_ROADMAP.md`. Started 2026-11-25.
 
@@ -240,8 +240,8 @@ Built:
     - "Already loaded" (not counted twice)
     - a box of another job: the warning "This is Box 4 of J-0039, Khan", recorded as `wrong_job_scan`
     - a box from a Home or Seller list (or a loose box) on this phone: "Not part of this job"
-    - another user's label or a spare label: "This box isn't in your BoxTap."
-    - a non-BoxTap QR code: refused, as before.
+    - another user's label or a spare label: "This box isn't in your Baksho."
+    - a non-Baksho QR code: refused, as before.
   - **Manual tick** (`manual_loaded` / `manual_unloaded`) for damaged labels, shown with a hand icon.
   - **Finish**: every missing piece needs a reason (Left behind on purpose · Customer is taking it · Not found · Other, which needs a note), recorded as `missing_ack`. Then load → Loaded and unload → Delivered.
 - **Continuous scan** (`src/core/scan/continuous.ts`, reusing `startScanner` with new interval and repeat options):
@@ -271,7 +271,7 @@ Tests (2026-11-27):
 - Before (Phase 2 end): 311 unit tests, 114 browser passed, 21 skipped.
 - After: `npm run check` passed, 322 unit tests (+11: load/unload rules, scan queue). Lint: 0 errors, the same 9 warnings.
 - E2E chromium + webkit + mobile-chrome on the normal build: 118 passed, 29 skipped, 0 failed (+4 passed: axe on the load check in 3 browsers and the speed test, 30 ms in this run). The 2 load-check flow tests skip there, because they need the scan-hook build.
-- The scan-hook build, `e2e/loadcheck.spec.ts` in the 3 browsers: 10 passed, 2 skipped (the speed test runs only in desktop Chromium). These cover load and unload with the counter, Already loaded, wrong job, not BoxTap, unknown label, manual tick, missing reasons with Other + note, Loaded → Delivered, the Scan-button job picker, the count kept after a reload (not in Windows WebKit, which has no lasting storage), axe on the load check screen, and the fake-camera speed test.
+- The scan-hook build, `e2e/loadcheck.spec.ts` in the 3 browsers: 10 passed, 2 skipped (the speed test runs only in desktop Chromium). These cover load and unload with the counter, Already loaded, wrong job, not Baksho, unknown label, manual tick, missing reasons with Other + note, Loaded → Delivered, the Scan-button job picker, the count kept after a reload (not in Windows WebKit, which has no lasting storage), axe on the load check screen, and the fake-camera speed test.
 
 ## Removalist mode, Phase 4 (2026-11-27)
 
@@ -344,7 +344,7 @@ Built:
   - lines from the volume list (a search box; adding an item again adds one more) and your own lines (name and size), with + / −
   - the total in the business's unit, and the buffer % (default 10, saved per business)
   - "Suggested truck: … (size)" = the smallest truck with capacity ≥ total × (1 + buffer); otherwise "Bigger than your largest truck"; with no trucks, only the total and a hint to add trucks
-  - the line "Volume only: BoxTap does not make prices or quotes."
+  - the line "Volume only: Baksho does not make prices or quotes."
 - **Volume list in Settings**: edit the names (English / Bangla) and the size, add an item, hide an item, move it up or down. The default box size can't be hidden, and hidden items still count for the boxes and lines that use them. "Starter values — adjust to your own experience" is shown.
 - **Unit**: the m³ / ft³ switch was already in Business details. Truck sizes are now shown and typed in that unit, in Settings and in onboarding (Bangladesh with ft³ sees the example trucks as 706.3 / 1059.4 / 1589.2 ft³).
 
@@ -421,7 +421,7 @@ Tests (2026-12-01):
 
 The merge into main had been refused twice by this PC's permission check (see the attempt below), so the owner ran it: `git merge --no-ff feature/removalist-mode` on main made **47a3217** (parents fa88374 and a2fc48c), `npm run check` passed, and the second `git push origin main` went through (fa88374..47a3217; the first push had not reached GitHub). Workers Builds production build 7d4b809d-fa45-4ab4-97ae-81d61001e944 succeeded, version 48979220-44c3-4f04-a63e-d3e135c83e76.
 
-Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a fresh Chromium profile (only the first screen and the "New to BoxTap" cards, nothing saved): HTTP 200 with the real CSP header, no console or CSP errors, the Moving or storage / Selling stock / Removalist business cards, and the served JS contains "Turn on crew mode", "Send to customer now", "Condition report · Pickup (PDF)" and the streaming-restore checks. **Removalist Phases 1–7 are live.**
+Smoke check of https://boxtap.sirtonmoy00123.workers.dev in a fresh Chromium profile (only the first screen and the "New to Baksho" cards, nothing saved): HTTP 200 with the real CSP header, no console or CSP errors, the Moving or storage / Selling stock / Removalist business cards, and the served JS contains "Turn on crew mode", "Send to customer now", "Condition report · Pickup (PDF)" and the streaming-restore checks. **Removalist Phases 1–7 are live.**
 
 ## Removalist mode, Phase 6 deploy attempt (2026-12-01)
 
@@ -495,7 +495,7 @@ Every Removalist string, grouped by screen, with the English it translates. All 
 | `rm.truck.add` | Add truck | ট্রাক যোগ করুন |
 | `rm.truck.exampleName` | Truck {n} | ট্রাক {n} |
 | `rm.truck.bad` | Each truck needs a name and a capacity above 0. | প্রতিটি ট্রাকের নাম ও ০-এর বেশি ধারণক্ষমতা দিতে হবে। |
-| `rm.setup.finish` | Start using BoxTap | BoxTap ব্যবহার শুরু করুন |
+| `rm.setup.finish` | Start using Baksho | বাক্স অ্যাপ ব্যবহার শুরু করুন |
 | `rm.setup.skipTrucks` | Skip, no trucks | বাদ দিন, ট্রাক নেই |
 | `rm.setup.creating` | Setting up… | তৈরি হচ্ছে… |
 | `rm.trucks.empty` | No trucks yet. | এখনো কোনো ট্রাক নেই। |
@@ -753,7 +753,7 @@ Every Removalist string, grouped by screen, with the English it translates. All 
 | `rm.vol.customSize` | Size ({unit}) | মাপ ({unit}) |
 | `rm.vol.addLine` | Add | যোগ করুন |
 | `rm.vol.customBad` | Give a name and a size above 0. | নাম ও ০-এর বেশি মাপ দিন। |
-| `rm.vol.noPrices` | Volume only: BoxTap does not make prices or quotes. | শুধু আয়তন: BoxTap দাম বা কোটেশন তৈরি করে না। |
+| `rm.vol.noPrices` | Volume only: Baksho does not make prices or quotes. | শুধু আয়তন: বাক্স অ্যাপ দাম বা কোটেশন তৈরি করে না। |
 | `rm.cat.edit` | Edit | সম্পাদনা |
 | `rm.cat.nameEn` | Name in English | ইংরেজিতে নাম |
 | `rm.cat.nameBn` | Name in Bangla | বাংলায় নাম |
@@ -861,14 +861,14 @@ Every Removalist string, grouped by screen, with the English it translates. All 
 | `rm.pin.bad` | The PIN must be 4 digits. | পিন ৪ সংখ্যার হতে হবে। |
 | `rm.pin.saved` | PIN saved | পিন সংরক্ষিত |
 | `rm.pin.save` | Save PIN | পিন সংরক্ষণ করুন |
-| `rm.pin.note` | The PIN stops casual changes on a shared phone. It is not strong security: anyone who clears the browser's data gets past it, and that also wipes BoxTap. | পিন শেয়ার করা ফোনে হঠাৎ কোনো পরিবর্তন আটকায়। এটি শক্ত নিরাপত্তা নয়: ব্রাউজারের ডেটা মুছে ফেললে যে কেউ এটি পার হতে পারে, আর তাতে BoxTap-ও মুছে যায়। |
+| `rm.pin.note` | The PIN stops casual changes on a shared phone. It is not strong security: anyone who clears the browser's data gets past it, and that also wipes Baksho. | পিন শেয়ার করা ফোনে হঠাৎ কোনো পরিবর্তন আটকায়। এটি শক্ত নিরাপত্তা নয়: ব্রাউজারের ডেটা মুছে ফেললে যে কেউ এটি পার হতে পারে, আর তাতে বাক্স অ্যাপও মুছে যায়। |
 | `rm.pin.isSet` | A PIN is set. Type a new one to change it. | পিন ঠিক করা আছে। বদলাতে নতুন পিন লিখুন। |
 | `rm.pin.notSet` | No PIN yet. You will be asked for one the first time crew mode is turned on. | এখনও পিন নেই। প্রথমবার ক্রু মোড চালু করলে পিন চাওয়া হবে। |
 
 ## Test environment limits (not counted as passes)
 
-- **Firefox E2E:** Windows on this computer blocks Playwright's Firefox binary from running ("Permission denied"). Not a BoxTap failure; needs the binary allowed, or a CI runner.
-- **WebKit E2E on Windows:** Playwright's Windows WebKit build has no OPFS sync access handles, so BoxTap falls back to memory there. Storage tests are skipped with that reason. Real Safari (iOS 17+) must be checked on an iPhone (spike R6).
+- **Firefox E2E:** Windows on this computer blocks Playwright's Firefox binary from running ("Permission denied"). Not a Baksho failure; needs the binary allowed, or a CI runner.
+- **WebKit E2E on Windows:** Playwright's Windows WebKit build has no OPFS sync access handles, so Baksho falls back to memory there. Storage tests are skipped with that reason. Real Safari (iOS 17+) must be checked on an iPhone (spike R6).
 
 ## Needs the owner
 
@@ -879,3 +879,13 @@ Every Removalist string, grouped by screen, with the English it translates. All 
 - ~~Deploy Removalist Phases 6–7~~ Done 2026-12-02 (47a3217, build 7d4b809d). Old instructions kept for reference: In `C:\tonmoy\BOXTAP`: `git checkout main`, `git pull --ff-only`, `git merge --no-ff feature/removalist-mode`, `npm run check`, `git push origin main`; then check the Workers build and the live site. No schema change since v7.
 - **Bangla review** of the 346 Removalist strings in "Bangla review list (Removalist, all phases)" by a native speaker.
 - **Real-phone run** of `docs/removalist-manual-tests.md` (iPhone, low-cost Android, desktop printing), including restoring a backup with 100+ photos.
+
+## Rename: BoxTap to Baksho (2026-12-11, branch `rename-baksho`)
+
+The owner chose the name **Baksho** (Bangla UI: বাক্স, or "বাক্স অ্যাপ" where বাক্স alone would read as "box"). Only what users see changed. These keep the old name on purpose, so existing phones, backups and printed labels keep working:
+
+- Storage: the `boxtap.sqlite3` database, `boxtap-pool`, `boxtap-photos`, the `boxtap-keys` IndexedDB, `boxtap.*` localStorage/sessionStorage keys, the `boxtap-db` lock and `boxtap-tabs` channel.
+- Encryption: the `boxtap-key-wrap-v1` AAD. Changing it would make every existing backup unreadable.
+- Google Drive: the "BoxTap Backup" folder name, which the app searches for. Texts that point users at that folder still quote it.
+- Labels: the `https://boxtap.app/b/` QR prefix.
+- Deployment: the Worker and package name `boxtap`.

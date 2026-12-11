@@ -173,7 +173,7 @@ export function App() {
               try {
                 const bytes = await rescueExport();
                 const stamp = new Date().toISOString().slice(0, 10);
-                await deliverFile(new File([new Uint8Array(bytes)], `BoxTap-rescue-${stamp}.sqlite3`, { type: 'application/octet-stream' }));
+                await deliverFile(new File([new Uint8Array(bytes)], `Baksho-rescue-${stamp}.sqlite3`, { type: 'application/octet-stream' }));
               } catch (e) {
                 alert(t('error.generic', { msg: (e as Error).message }));
               }

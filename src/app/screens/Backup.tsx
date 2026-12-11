@@ -203,7 +203,7 @@ export function Settings() {
         import('../../core/pdf/lists'), import('../../core/pdf/gather'), import('../../core/labels/textImage')]);
       const boxes = await gatherListBoxes(db, workspace.id, kind !== 'removalist');
       const pdf = await buildListPdf(kind, boxes, { title: workspace.name, currency: workspace.currency, renderText: canvasTextRenderer });
-      await deliverFile(new File([new Uint8Array(pdf)], `BoxTap-${kind}-list.pdf`, { type: 'application/pdf' }));
+      await deliverFile(new File([new Uint8Array(pdf)], `Baksho-${kind}-list.pdf`, { type: 'application/pdf' }));
       toast(t('lists.ready'));
     } catch (e) {
       toast(t('error.generic', { msg: (e as Error).message }));
@@ -214,7 +214,7 @@ export function Settings() {
   const exportCsv = async () => {
     if (!workspace) return;
     const csv = await db.exportCsv(workspace.id);
-    const name = `BoxTap-${workspace.name.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) || 'export'}.csv`;
+    const name = `Baksho-${workspace.name.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) || 'export'}.csv`;
     await deliverFile(new File([csv], name, { type: 'text/csv;charset=utf-8' }));
   };
   // Asks twice (DATABASE_SCHEMA §6). Sync stops first: the Drive link goes in the same transaction, so an empty

@@ -9,7 +9,7 @@ async function newHome(page: Page): Promise<string> {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
   // A backup needs the recovery code, which is now set up from Settings (usability item 1).

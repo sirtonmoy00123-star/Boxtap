@@ -84,8 +84,8 @@ export async function buildLabelPdf(labels: readonly LabelData[], sheetId: Sheet
   const cells = cellRects(SHEETS[sheetId]);
   if (!Number.isInteger(startAt) || startAt < 0 || startAt >= cells.length) throw new RangeError(`start position must be 0-${cells.length - 1}`);
   const doc = await PDFDocument.create();
-  doc.setTitle('BoxTap labels');
-  doc.setProducer('BoxTap');
+  doc.setTitle('Baksho labels');
+  doc.setProducer('Baksho');
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   let page: PDFPage | null = null;
@@ -204,8 +204,8 @@ export async function buildJobLabelPdf(labels: readonly JobLabelItem[], sheetId:
   const cells = cellRects(SHEETS[sheetId]);
   if (!Number.isInteger(startAt) || startAt < 0 || startAt >= cells.length) throw new RangeError(`start position must be 0-${cells.length - 1}`);
   const doc = await PDFDocument.create();
-  doc.setTitle('BoxTap job labels');
-  doc.setProducer('BoxTap');
+  doc.setTitle('Baksho job labels');
+  doc.setProducer('Baksho');
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   let logo: Awaited<ReturnType<PDFDocument['embedPng']>> | null = null;

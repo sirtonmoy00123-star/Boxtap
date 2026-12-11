@@ -21,7 +21,7 @@ async function newHome(page: Page, opts: { installGuide?: boolean; code?: boolea
   page.on('dialog', (d) => { void d.accept().catch(() => {}); }); // confirm() before deleting: answer yes
   await page.goto('/');
   if (!opts.installGuide) await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('recovery-code')).toHaveCount(0);
@@ -35,7 +35,7 @@ async function newHome(page: Page, opts: { installGuide?: boolean; code?: boolea
 async function newShop(page: Page) {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: /Selling stock/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
@@ -55,7 +55,7 @@ test('the real CSP is applied and the app still starts (SQLite WASM loads)', asy
   const res = await page.goto('/');
   expect(res?.headers()['content-security-policy']).toContain("'wasm-unsafe-eval'");
   expect(res?.headers()['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
-  await expect(page.getByRole('button', { name: 'New to BoxTap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New to Baksho' })).toBeVisible();
   expect(errors.filter((e) => /Content Security Policy|CSP/i.test(e))).toEqual([]);
 });
 
@@ -95,7 +95,7 @@ test('Home Free: box 13 shows the upgrade screen (critical test 12)', async ({ p
     await page.getByRole('button', { name: 'Back' }).click();
   }
   await page.getByRole('button', { name: 'Add box' }).click();
-  await expect(page.getByRole('dialog')).toContainText('BoxTap Free holds 12 boxes.');
+  await expect(page.getByRole('dialog')).toContainText('Baksho Free holds 12 boxes.');
 });
 
 test('bin: a deleted box can be restored', async ({ page }) => {
@@ -185,29 +185,29 @@ test('label link: own box opens; unknown code says not mine (critical tests 6-7 
   await page.goto(`/b/${code}`);
   await expect(page.getByRole('heading', { name: 'Box 1' })).toBeVisible();
   await page.goto('/b/ZZZZZZZZZZ');
-  await expect(page.getByText("This box isn't in your BoxTap.").first()).toBeVisible();
+  await expect(page.getByText("This box isn't in your Baksho.").first()).toBeVisible();
 });
 
-test('label link in a browser with no BoxTap data shows only the landing message (critical test 8)', async ({ page }) => {
+test('label link in a browser with no Baksho data shows only the landing message (critical test 8)', async ({ page }) => {
   await page.goto('/b/K7Q2M9XR4T');
-  await expect(page.getByText('This is a BoxTap label. Open BoxTap and tap Scan.')).toBeVisible();
+  await expect(page.getByText('This is a Baksho label. Open Baksho and tap Scan.')).toBeVisible();
 });
 
-test('second tab is told BoxTap is open elsewhere and can take over (critical test 4)', async ({ page, context }) => {
+test('second tab is told Baksho is open elsewhere and can take over (critical test 4)', async ({ page, context }) => {
   needsPersistentStorage(test.info().project.name);
   await newHome(page);
   const second = await context.newPage();
   await second.goto('/');
-  await expect(second.getByText('BoxTap is open in another tab or window.')).toBeVisible();
+  await expect(second.getByText('Baksho is open in another tab or window.')).toBeVisible();
   await second.getByRole('button', { name: 'Use here instead' }).click();
   await expect(second.getByRole('heading', { name: 'My move' })).toBeVisible();
-  await expect(page.getByText('BoxTap was opened in another tab.')).toBeVisible();
+  await expect(page.getByText('Baksho was opened in another tab.')).toBeVisible();
 });
 
 test('a browser without usable storage shows the data-loss banner instead of failing', async ({ page, browserName }) => {
   test.skip(!(browserName === 'webkit' && process.platform === 'win32'), 'only this build lacks OPFS');
   await page.goto('/');
-  await expect(page.getByText("This browser can't store BoxTap data.")).toBeVisible();
+  await expect(page.getByText("This browser can't store Baksho data.")).toBeVisible();
 });
 
 test('back up, then restore on a fresh browser with the code; a wrong code changes nothing (critical tests 9, 10)', async ({ page, browser }) => {
@@ -237,7 +237,7 @@ test('back up, then restore on a fresh browser with the code; a wrong code chang
   const wrong = code.split(' ').reverse().join(' ');
   await p2.getByLabel('12-word recovery code').fill(wrong);
   await p2.getByRole('button', { name: 'Restore' }).click();
-  await expect(p2.getByRole('alert')).toContainText(/doesn't open this backup|isn't a BoxTap backup/, { timeout: 20_000 });
+  await expect(p2.getByRole('alert')).toContainText(/doesn't open this backup|isn't a Baksho backup/, { timeout: 20_000 });
   await p2.getByLabel('12-word recovery code').fill(code.toUpperCase());
   await p2.getByRole('button', { name: 'Restore' }).click();
   await expect(p2.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 30_000 });
@@ -264,7 +264,7 @@ test('print labels for all boxes produces a PDF (Phase 1 step 3)', async ({ page
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Make PDF' }).click();
   const d = await download;
-  expect(d.suggestedFilename()).toBe('BoxTap-labels-L7165.pdf');
+  expect(d.suggestedFilename()).toBe('Baksho-labels-L7165.pdf');
   const { readFileSync } = await import('node:fs');
   expect(readFileSync(await d.path()).subarray(0, 5).toString()).toBe('%PDF-');
 });
@@ -276,7 +276,7 @@ test('scan screen without a camera explains how to allow it, and closes back hom
   });
   await newHome(page);
   await page.getByRole('button', { name: 'Scan' }).click();
-  await expect(page.getByRole('alert')).toContainText("BoxTap can't use the camera.");
+  await expect(page.getByRole('alert')).toContainText("Baksho can't use the camera.");
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible();
 });
@@ -318,7 +318,7 @@ test('add a photo to a box, see it after reload, and the free limit of 1 photo a
   await expect(page.getByRole('dialog')).toContainText(/photo limit/);
 });
 
-test('before the 5th box, BoxTap asks to install it first; Not now carries on (B14)', async ({ page }) => {
+test('before the 5th box, Baksho asks to install it first; Not now carries on (B14)', async ({ page }) => {
   // The guide shows on Android/desktop only while storage isn't protected yet; the test browser often grants it.
   await page.addInitScript(() => { Object.defineProperty(navigator.storage, 'persisted', { value: () => Promise.resolve(false) }); });
   await newHome(page, { installGuide: true });
@@ -328,7 +328,7 @@ test('before the 5th box, BoxTap asks to install it first; Not now carries on (B
     await page.getByRole('button', { name: 'Back' }).click();
   }
   await page.getByRole('button', { name: 'Add box' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Install BoxTap first');
+  await expect(page.getByRole('dialog')).toContainText('Install Baksho first');
   await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('heading', { name: 'Box 5' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
@@ -367,10 +367,10 @@ test('export CSV, then erase all data (asks twice) and return to the first scree
   let n = 0; // first dialog: confirm; second: type ERASE
   page.on('dialog', (d) => { n++; void (n === 1 ? d.accept() : d.accept('ERASE')); });
   await page.getByRole('button', { name: 'Erase all data' }).click();
-  await expect(page.getByRole('button', { name: 'New to BoxTap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New to Baksho' })).toBeVisible();
   expect(n).toBe(2);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'New to BoxTap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New to Baksho' })).toBeVisible();
 });
 
 test('Seller: sell, undo, book, pack, move between boxes, low stock (critical tests 19-21)', async ({ page }) => {
@@ -525,7 +525,7 @@ test('Home lists: the removalist PDF is free; the family list needs the Move Pas
   await page.getByRole('button', { name: 'Settings' }).click();
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Removalist list/ }).click();
-  expect((await dl).suggestedFilename()).toBe('BoxTap-removalist-list.pdf');
+  expect((await dl).suggestedFilename()).toBe('Baksho-removalist-list.pdf');
   await page.getByRole('button', { name: /^Family box list/ }).click();
   await expect(page.getByRole('dialog')).toContainText('This needs a paid plan.');
 });
@@ -644,5 +644,5 @@ test('licence key box: a wrong key is refused with a plain message (usability it
   await expect(page.getByTestId('upgrade-price')).toContainText('A$12.95');
   await page.getByRole('textbox', { name: 'Licence key', exact: true }).fill('not a key');
   await page.getByRole('button', { name: 'Use this key' }).click();
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/doesn't look like a BoxTap key|can't check licence keys yet/);
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/doesn't look like a Baksho key|can't check licence keys yet/);
 });

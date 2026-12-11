@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'prompt', // updates are offered, never forced (ARCHITECTURE §6.1, W3)
       injectRegister: false,
       manifest: {
-        name: 'BoxTap',
-        short_name: 'BoxTap',
+        name: 'Baksho',
+        short_name: 'Baksho',
         description: 'Know what is in every box without opening it.',
         start_url: '/',
         scope: '/',

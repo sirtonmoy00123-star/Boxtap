@@ -85,7 +85,7 @@ export function requestToken(gis: Gis, hint?: string): Promise<string> {
       callback: (t) => {
         if (t.error) { reject(new Error(t.error_description || t.error)); return; }
         // Audit B13: the user may untick Drive on the consent screen.
-        if (!gis.accounts.oauth2.hasGrantedAllScopes(t, DRIVE_FILE)) { reject(new DrivePermissionError('BoxTap needs Drive permission to back up')); return; }
+        if (!gis.accounts.oauth2.hasGrantedAllScopes(t, DRIVE_FILE)) { reject(new DrivePermissionError('Baksho needs Drive permission to back up')); return; }
         token = { value: t.access_token, expiresAt: Date.now() + (t.expires_in - 60) * 1000 };
         listeners.forEach((l) => l());
         resolve(t.access_token);

@@ -12,7 +12,7 @@ async function setup(page: Page, lang: 'en' | 'bn' = 'en') {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
   if (lang === 'bn') await page.getByRole('button', { name: 'বাংলা' }).click();
-  await page.getByRole('button', { name: lang === 'bn' ? /BoxTap-এ নতুন|নতুন/ : 'New to BoxTap' }).first().click();
+  await page.getByRole('button', { name: lang === 'bn' ? /বাক্স অ্যাপে নতুন|নতুন/ : 'New to Baksho' }).first().click();
   await page.getByRole('button', { name: lang === 'bn' ? /রিমুভালিস্ট/ : /Removalist business/ }).click();
   await page.getByRole('button', { name: lang === 'bn' ? /শুরু/ : 'Start' }).first().click();
   await fillRemovalistSetup(page, lang);
@@ -84,7 +84,7 @@ test('pickup and delivery PDFs download; the delivery PDF shows the change; Send
 
   // Offered straight after the sign-off. No file sharing here, so it downloads and says so.
   const sent = await download(page, 'Send to customer now');
-  expect(sent.name).toMatch(/^BoxTap-J-\d{4}-condition-pickup\.pdf$/);
+  expect(sent.name).toMatch(/^Baksho-J-\d{4}-condition-pickup\.pdf$/);
   await expect(page.getByRole('status').filter({ hasText: 'Saved — attach it in WhatsApp or email' })).toBeVisible();
   const pickup = await pdfText(sent.bytes);
   expect(pickup).toContain('Condition report · Pickup');
@@ -116,7 +116,7 @@ test('pickup and delivery PDFs download; the delivery PDF shows the change; Send
     expect(Buffer.from(f.bytes.slice(0, 5)).toString()).toBe('%PDF-');
   }
   const csv = await download(page, 'Job spreadsheet (CSV)');
-  expect(csv.name).toMatch(/^BoxTap-J-\d{4}\.csv$/);
+  expect(csv.name).toMatch(/^Baksho-J-\d{4}\.csv$/);
   expect(new TextDecoder().decode(csv.bytes)).toContain('job,customer,kind,number');
 });
 
@@ -133,7 +133,7 @@ test('sharing uses the share sheet with the file and a short message when the ph
   await page.getByRole('button', { name: 'Job spreadsheet (CSV)' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)).toBe(1);
   const shared = await page.evaluate(() => (window as unknown as { __shared: { names: string[]; text: string }[] }).__shared[0]!);
-  expect(shared.names[0]).toMatch(/^BoxTap-J-\d{4}\.csv$/);
+  expect(shared.names[0]).toMatch(/^Baksho-J-\d{4}\.csv$/);
   expect(shared.text).toMatch(/^J-\d{4} · Job spreadsheet \(CSV\) from Fast Movers$/);
 });
 

@@ -176,7 +176,7 @@ export function restoreBox(ctx: Ctx, id: string): void {
   });
 }
 
-/** Looks a scanned code up in this device's data. Undefined = "This box isn't in your BoxTap". */
+/** Looks a scanned code up in this device's data. Undefined = "This box isn't in your Baksho". */
 export function boxByLabel(ctx: Ctx, code: string): Box | undefined {
   const [r] = ctx.db.selectObjects(
     `${BOX_SELECT} JOIN labels lb ON lb.location_id = l.id WHERE lb.code=? AND lb.retired_at IS NULL AND l.deleted_at IS NULL`, [code]);

@@ -27,7 +27,7 @@ export function useJobFiles() {
     const message = t('rm.share.message', { job: jobNumber(job.number), report: reportName(kind), business: profile?.name ?? workspace?.name ?? '' });
     if (kind === 'csv') {
       const csv = await db.exportJobCsv(jobId);
-      return { file: new File([csv], `BoxTap-${jobNumber(job.number)}.csv`, { type: 'text/csv;charset=utf-8' }), message };
+      return { file: new File([csv], `Baksho-${jobNumber(job.number)}.csv`, { type: 'text/csv;charset=utf-8' }), message };
     }
     const [{ buildJobReport, reportFileName }, { canvasTextRenderer }, { readPhotoFile }] = await Promise.all([
       import('../../../core/pdf/jobReports'), import('../../../core/labels/textImage'), import('../../../core/photos/store'),

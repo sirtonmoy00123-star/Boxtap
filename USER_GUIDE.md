@@ -1,17 +1,17 @@
-# BoxTap user guide (what is built today)
+# Baksho user guide (what is built today)
 
-BoxTap keeps everything on your phone, in the browser. Nothing goes to a server unless you connect your own Google Drive.
+Baksho keeps everything on your phone, in the browser. Nothing goes to a server unless you connect your own Google Drive.
 
 ## First screen
 
-- **New to BoxTap**: start fresh on this phone.
+- **New to Baksho**: start fresh on this phone.
 - **Restore from Google Drive**: bring back your boxes from your Drive backup (for a new or reset phone). You sign in with Google, then type your 12-word code.
 - **Restore from a backup file**: bring back your boxes from a `.btbak` file you saved earlier.
 - **English / বাংলা**: the language for the app.
 
-## Setting up (New to BoxTap)
+## Setting up (New to Baksho)
 
-- **What will you use BoxTap for?**
+- **What will you use Baksho for?**
   - *Moving or storage*: boxes, rooms and what's inside (Home mode).
   - *Selling stock*: stock kept in boxes (Seller mode). The stock buttons come in a later phase.
   - *Removalist business*: jobs, labels, load check, condition photos and reports for a moving business (Removalist mode, below).
@@ -19,8 +19,8 @@ BoxTap keeps everything on your phone, in the browser. Nothing goes to a server 
 - **Warning box**: your boxes live only in this browser. Clearing the site's data, or deleting the home-screen icon on iPhone, deletes them. Back up.
 - **Start**: shows your **12-word recovery code**.
   - Write the words down in order, or tap **Print**.
-  - **I've written it down**: BoxTap asks for 3 of the words to check, then **Confirm**.
-  - Keep the code safe. Nobody, not even BoxTap, can get it back for you. You need it to restore on a new phone.
+  - **I've written it down**: Baksho asks for 3 of the words to check, then **Confirm**.
+  - Keep the code safe. Nobody, not even Baksho, can get it back for you. You need it to restore on a new phone.
 
 ## Home screen (your boxes)
 
@@ -28,8 +28,8 @@ BoxTap keeps everything on your phone, in the browser. Nothing goes to a server 
 - **Box list**: each box shows its number, name, how many items it holds, and "Fragile" if set. Tap a box to open it.
 - **Bin**: boxes and items you deleted, kept for 30 days.
 - **Settings**: backups, Google Drive, printing labels.
-- **Scan**: point the camera at a BoxTap label to open that box.
-- **Add box**: makes the next numbered box with its own label code, and opens it. Before your 5th box, BoxTap asks you to install it first (see Install below). **Not now** carries on.
+- **Scan**: point the camera at a Baksho label to open that box.
+- **Add box**: makes the next numbered box with its own label code, and opens it. Before your 5th box, Baksho asks you to install it first (see Install below). **Not now** carries on.
 - **Move count** (Home mode): "3 of 10 boxes arrived · 1 unpacked", once you start marking boxes.
 - **Last backup** (bottom): the date of your last backup file or Google Drive copy. Without Drive, a reminder appears after 7 days with a **Back up now** button.
 
@@ -130,7 +130,7 @@ For a moving business. One Removalist list is your business; each move is a **jo
 ### Volume estimate
 
 - **Volume estimate** on the job screen: boxes count by their box size, furniture by its type; add other items from the volume list or your own. Shows the total, the buffer (default 10%) and the smallest truck that fits.
-- Volume only: BoxTap does not make prices or quotes.
+- Volume only: Baksho does not make prices or quotes.
 - **Settings → Volume list** to edit sizes, add, hide or reorder items.
 
 ### Reports and sharing
@@ -146,7 +146,7 @@ For a moving business. One Removalist list is your business; each move is a **jo
 - **Turn on crew mode** on the job screen hands the phone to the crew: only **Load**, **Unload**, **Condition**, **Sign** and **Call office**, with big buttons and a one-tap English / বাংলা switch.
 - The first time, set a 4-digit **crew PIN** (also in **Settings → Crew PIN**). Leaving crew mode needs it.
 - In crew mode nothing can be deleted, business settings can't be changed, and data can't be erased or restored. Crew mode stays on after closing the app and is kept on this phone only.
-- The PIN stops casual changes on a shared phone. It is not strong security: anyone who clears the browser's data gets past it, and that also wipes BoxTap.
+- The PIN stops casual changes on a shared phone. It is not strong security: anyone who clears the browser's data gets past it, and that also wipes Baksho.
 
 ### Settings (Removalist)
 
@@ -167,7 +167,7 @@ Restoring reads the backup file a piece at a time and saves photos one by one, s
 - Scanning a blank spare label (or opening its link) asks which box you stuck it on: pick a box, or **Make a new box with this label**. A box can have more than one label.
 - Scanning a label from your other list on this phone opens that list.
 
-## If BoxTap can't open
+## If Baksho can't open
 
 - If the app ever can't open its storage, it offers **Save a rescue copy** (the raw database file, not encrypted) and **Try again**. Keep the copy; it can be used to recover your data.
 
@@ -178,12 +178,12 @@ Restoring reads the backup file a piece at a time and saves photos one by one, s
 
 ## Scan
 
-- Opens the camera. Point it at a BoxTap label.
+- Opens the camera. Point it at a Baksho label.
   - **Your box**: it opens.
-  - **Someone else's label**: "This box isn't in your BoxTap."
-  - **Any other QR code**: "That code isn't a BoxTap label". It is never opened.
-- If the camera is blocked, BoxTap explains how to allow it, with **Try again**.
-- Scanning a label with the phone's own camera opens the label link. On Android this opens your box. On iPhone it opens Safari, which says "Open BoxTap and tap Scan", because the home-screen app keeps its own data.
+  - **Someone else's label**: "This box isn't in your Baksho."
+  - **Any other QR code**: "That code isn't a Baksho label". It is never opened.
+- If the camera is blocked, Baksho explains how to allow it, with **Try again**.
+- Scanning a label with the phone's own camera opens the label link. On Android this opens your box. On iPhone it opens Safari, which says "Open Baksho and tap Scan", because the home-screen app keeps its own data.
 
 ## Settings
 
@@ -201,21 +201,21 @@ Restoring reads the backup file a piece at a time and saves photos one by one, s
 - **Set up backups**: only shown if this phone has no recovery code yet.
 - **Change recovery code**: type your current 12 words, then write down and confirm a new code. New backups open only with the new code.
 - **Lost your code? Make a new one**: makes a new code and a new backup key. Old backups need the old code. If Drive is connected, connect it again and choose **Start a new backup folder**.
-- **Restore from a backup file**: choose the file, type your 12 words, **Restore**. This replaces everything in BoxTap on this phone. With a wrong code, nothing changes.
+- **Restore from a backup file**: choose the file, type your 12 words, **Restore**. This replaces everything in Baksho on this phone. With a wrong code, nothing changes.
 
 ### Google Drive backup
 
-- On iPhone (home-screen app), or if Google's pop-up is blocked, BoxTap opens Google's sign-in page and comes back. Then tap the Drive button again to continue.
-- **Connect Google Drive**: sign in with Google and allow Drive. BoxTap then keeps an encrypted copy in a "BoxTap Backup" folder in *your* Drive. Nobody can read it without your 12 words.
-  - If your Drive already has a BoxTap backup, you choose:
+- On iPhone (home-screen app), or if Google's pop-up is blocked, Baksho opens Google's sign-in page and comes back. Then tap the Drive button again to continue.
+- **Connect Google Drive**: sign in with Google and allow Drive. Baksho then keeps an encrypted copy in a "BoxTap Backup" folder in *your* Drive. Nobody can read it without your 12 words.
+  - If your Drive already has a Baksho backup, you choose:
     - **Restore it**: bring it to this phone.
     - **Start a new backup folder**: the old folder is renamed and left alone.
 - **Status**: "Backed up to Google Drive · time", or "not backed up yet", plus the Google account.
 - **Back up to Drive now**: saves a copy straight away, then sends waiting photos.
 - **Pause photo uploads**: photos wait (for example while on mobile data; iPhone can't tell Wi-Fi from mobile data). Boxes and items still back up.
 - **N photos waiting to upload**: photos go to Drive once each, encrypted. On Android they wait for Wi-Fi.
-- **Changes not backed up · Tap to back up**: Google needs one tap each time you open the app (and after an hour) before BoxTap can save.
-- While the app is open, BoxTap saves by itself about 2 minutes after your last change, at most every 15 minutes.
+- **Changes not backed up · Tap to back up**: Google needs one tap each time you open the app (and after an hour) before Baksho can save.
+- While the app is open, Baksho saves by itself about 2 minutes after your last change, at most every 15 minutes.
 - **Messages you might see**:
   - Another device is now using the backup: this phone stops syncing.
   - The backup folder is in the Drive trash: use **Open Drive trash** to restore it.
@@ -224,10 +224,10 @@ Restoring reads the backup file a piece at a time and saves photos one by one, s
 - **Use this device instead**: shown when another phone took over the backup. If Drive has a newer copy, you can **Restore the newer copy here**, or **Replace it with this device** (type REPLACE; the newer copy is kept for 30 days).
 - **Disconnect Google Drive**: stops syncing. Your files stay in Drive; delete the folder there if you don't want them.
 
-### Install BoxTap on this device
+### Install Baksho on this device
 
-Shown until BoxTap is installed.
-- **iPhone**: in Safari, tap Share, then **Add to Home Screen**, then **Add**, and open BoxTap from the new icon. Boxes added in a Safari tab don't move to the icon by themselves: back up in Safari, then restore in the installed app.
+Shown until Baksho is installed.
+- **iPhone**: in Safari, tap Share, then **Add to Home Screen**, then **Add**, and open Baksho from the new icon. Boxes added in a Safari tab don't move to the icon by themselves: back up in Safari, then restore in the installed app.
 - **Android / computer**: tap **Install**, or use the browser menu → Install app.
 
 ### Share lists (PDF, Home mode)
@@ -257,9 +257,9 @@ Shown until BoxTap is installed.
 ## Messages along the top
 
 - **Private window**: your boxes will be deleted when you close it.
-- **Not protected yet**: install BoxTap (Add to Home Screen) so the browser keeps your boxes.
-- **This browser can't store BoxTap data**: anything you add is lost when you close the page.
-- **New version available · Tap to update**: a newer BoxTap is ready. Your data stays.
+- **Not protected yet**: install Baksho (Add to Home Screen) so the browser keeps your boxes.
+- **This browser can't store Baksho data**: anything you add is lost when you close the page.
+- **New version available · Tap to update**: a newer Baksho is ready. Your data stays.
 
 ## Not in the app yet
 

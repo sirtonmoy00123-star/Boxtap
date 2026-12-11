@@ -16,7 +16,7 @@ export type ScanOutcome =
   | { kind: 'otherJob'; isPiece: boolean; seq: number; jobNumber: string; labelName: string }
   /** A box on this phone that isn't in any job (a Home or Seller list, or a loose Removalist box). */
   | { kind: 'notInJob' }
-  /** Not a label of this phone (another BoxTap user's label, or a spare label). */
+  /** Not a label of this phone (another Baksho user's label, or a spare label). */
   | { kind: 'unknown' };
 
 const doneEvents = (d: Direction) => (d === 'load' ? `('loaded','manual_loaded')` : `('unloaded','manual_unloaded')`);
