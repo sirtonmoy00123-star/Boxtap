@@ -186,7 +186,7 @@ self.onmessage = async (ev: MessageEvent<Request>) => {
         pool ??= await sqlite3.installOpfsSAHPoolVfs({ name: 'boxtap-pool', initialCapacity: 12, preserveOnInitFailure: true });
         const names = pool.getFileNames();
         const file = names.includes(DB_FILE) ? DB_FILE : names.includes(SAFETY_FILE) ? SAFETY_FILE : null;
-        if (!file) throw new Error('no BoxTap database file on this device');
+        if (!file) throw new Error('no Baksho database file on this device');
         const bytes = pool.exportFile(file);
         transfer.push(bytes.buffer as ArrayBuffer);
         value = bytes;

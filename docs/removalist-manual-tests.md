@@ -9,16 +9,16 @@ The browser tests can't cover a real camera, a real share sheet, printing, or ho
 ## 0. Before you start
 
 - [ ] Phone charged; note the free storage (iPhone: Settings → General → iPhone Storage; Android: Settings → Storage).
-- [ ] Open the site, **Add to Home Screen** / **Install**, then open BoxTap from the icon (not the browser tab).
+- [ ] Open the site, **Add to Home Screen** / **Install**, then open Baksho from the icon (not the browser tab).
 - [ ] After installing, the top banner no longer says "Not protected yet" (Android; on iPhone it may still show once).
 
 ## 1. Setting up
 
-- [ ] **New to BoxTap → Removalist business → Start**.
+- [ ] **New to Baksho → Removalist business → Start**.
 - [ ] Business name and phone; Australia (or Bangladesh with ft³). **Next**.
 - [ ] "Your data stays on this phone" → **I understand**.
 - [ ] Write the 12 words on paper, answer the 3-word check.
-- [ ] Add two trucks (e.g. 20 m³ and 40 m³). **Start using BoxTap**.
+- [ ] Add two trucks (e.g. 20 m³ and 40 m³). **Start using Baksho**.
 - [ ] Switch to **বাংলা** in Settings and back: every Removalist screen you visit changes language; digits show as ০-৯ in Bangla.
 
 ## 2. Jobs and labels
@@ -36,7 +36,7 @@ The browser tests can't cover a real camera, a real share sheet, printing, or ho
 - [ ] Scan 5 labels one after another at about 30 cm: each beeps (Android also vibrates) and the counter goes up within about half a second.
 - [ ] Hold one label in view: it counts once only. Scan it again later: "Already loaded".
 - [ ] Scan a label of a second job (make one with 1 box): loud warning naming that job.
-- [ ] Scan a QR code that isn't BoxTap (any website QR): refused, nothing counted.
+- [ ] Scan a QR code that isn't Baksho (any website QR): refused, nothing counted.
 - [ ] Try in dim light and with a crumpled label; note how often it fails.
 - [ ] **Tick** one box by hand: "Ticked by hand".
 - [ ] The screen stays on while the check is open (wait 2 minutes without touching it).
@@ -88,7 +88,7 @@ The browser tests can't cover a real camera, a real share sheet, printing, or ho
 
 ## 9. Offline
 
-- [ ] Turn on flight mode (Wi-Fi and mobile data off). Open BoxTap from the icon: it opens.
+- [ ] Turn on flight mode (Wi-Fi and mobile data off). Open Baksho from the icon: it opens.
 - [ ] Offline: add a job, add boxes, run a load check with the camera, take condition photos, sign off, make a PDF and save it (sending waits for the network).
 - [ ] Turn the network back on: nothing was lost; Google Drive backup (if connected) catches up.
 

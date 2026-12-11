@@ -254,7 +254,7 @@ export async function buildJobReport(kind: ReportKind, d: JobReportData, o: Repo
   const model = reportBlocks(kind, d, o);
   const doc = await PDFDocument.create();
   doc.setTitle(`${d.job.jobNumber} ${model.title}`);
-  doc.setProducer('BoxTap');
+  doc.setProducer('Baksho');
   doc.setCreationDate(o.now ?? new Date());
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -429,8 +429,8 @@ export async function buildJobReport(kind: ReportKind, d: JobReportData, o: Repo
   return doc.save();
 }
 
-/** A file name for the report: "BoxTap-J-0042-condition-pickup.pdf". */
+/** A file name for the report: "Baksho-J-0042-condition-pickup.pdf". */
 export function reportFileName(kind: ReportKind, jobNumber: string): string {
   const part = { boxList: 'box-list', pickup: 'condition-pickup', delivery: 'condition-delivery', loadUnload: 'load-unload', volume: 'volume' }[kind];
-  return `BoxTap-${jobNumber}-${part}.pdf`;
+  return `Baksho-${jobNumber}-${part}.pdf`;
 }

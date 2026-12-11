@@ -1,6 +1,6 @@
 import { v6 } from './schemaV6';
 
-// BoxTap on-device schema. Source of truth: boxtap-architecture/DATABASE_SCHEMA.md §3.
+// Baksho on-device schema. Source of truth: boxtap-architecture/DATABASE_SCHEMA.md §3.
 // No released schema exists yet, so every v2.1 column is in migration 1 (not a later migration).
 
 export const PRAGMAS = `

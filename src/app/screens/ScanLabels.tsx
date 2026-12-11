@@ -149,7 +149,7 @@ export function PrintLabels() {
         : (await db.createSpareLabels(ws.id, spares)).map((code) => ({ code, number: null, title: null, room: null, fragile: false, openFirst: false }));
       const { canvasTextRenderer } = await import('../../core/labels/textImage');
       const pdf = await buildLabelPdf(labels, sheet, startAt - 1, { renderText: canvasTextRenderer });
-      await deliverFile(new File([new Uint8Array(pdf)], `BoxTap-labels-${sheet}.pdf`, { type: 'application/pdf' }));
+      await deliverFile(new File([new Uint8Array(pdf)], `Baksho-labels-${sheet}.pdf`, { type: 'application/pdf' }));
       toast(t('labels.ready'));
     } catch (e) {
       toast(t('error.generic', { msg: (e as Error).message }));

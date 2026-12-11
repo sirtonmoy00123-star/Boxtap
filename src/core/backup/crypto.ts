@@ -38,7 +38,7 @@ export class WrongCodeError extends Error { name = 'WrongCodeError'; constructor
 export class BadFileError extends Error { name = 'BadFileError'; }
 export class FutureVersionError extends Error {
   name = 'FutureVersionError';
-  constructor(public readonly schemaVersion: number) { super('this backup was made by a newer BoxTap; update BoxTap first'); }
+  constructor(public readonly schemaVersion: number) { super('this backup was made by a newer Baksho; update Baksho first'); }
 }
 
 const subtle = globalThis.crypto.subtle;
@@ -173,9 +173,9 @@ export async function* encryptFile(
 export interface ParsedHeader { magic: Magic; header: Header; aad: Uint8Array<ArrayBuffer>; payloadOffset: number }
 
 export function readHeader(file: Uint8Array): ParsedHeader {
-  if (file.length < 10) throw new BadFileError('not a BoxTap backup');
+  if (file.length < 10) throw new BadFileError('not a Baksho backup');
   const magic = new TextDecoder().decode(file.subarray(0, 6)).replace(/\0+$/, '') as Magic;
-  if (!MAGICS.includes(magic)) throw new BadFileError('not a BoxTap backup');
+  if (!MAGICS.includes(magic)) throw new BadFileError('not a Baksho backup');
   const len = new DataView(file.buffer, file.byteOffset, file.byteLength).getUint32(6);
   if (len > 64 * 1024 || 10 + len > file.length) throw new BadFileError('damaged backup header');
   let header: Header;
@@ -231,7 +231,7 @@ export async function* decryptBlob(blob: Blob, code: string, opts: { maxSchema: 
     return new Uint8Array(await blob.slice(off, off + len).arrayBuffer());
   };
   const first = await read(0, 10);
-  if (first.length < 10) throw new BadFileError('not a BoxTap backup');
+  if (first.length < 10) throw new BadFileError('not a Baksho backup');
   const len = new DataView(first.buffer).getUint32(6);
   if (len > 64 * 1024) throw new BadFileError('damaged backup header');
   const prefix = await read(0, 10 + len);

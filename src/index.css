@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* BoxTap design system (boxtap-architecture/DESIGN_SYSTEM.md, ADR-023). Components use only these tokens. */
+/* Baksho design system (boxtap-architecture/DESIGN_SYSTEM.md, ADR-023). Components use only these tokens. */
 
 /* Noto Sans Bengali, self-hosted, Bangla subset only (public/fonts, SIL OFL 1.1). */
 @font-face {

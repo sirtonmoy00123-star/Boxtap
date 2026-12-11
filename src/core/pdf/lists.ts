@@ -35,8 +35,8 @@ const M = mm(15);
 
 export async function buildListPdf(kind: ListKind, boxes: readonly ListBox[], opts: { title: string; currency: 'AUD' | 'BDT'; renderText?: TextRenderer }): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`BoxTap ${kind} list`);
-  doc.setProducer('BoxTap');
+  doc.setTitle(`Baksho ${kind} list`);
+  doc.setProducer('Baksho');
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   let page: PDFPage = doc.addPage([PAGE.w, PAGE.h]);

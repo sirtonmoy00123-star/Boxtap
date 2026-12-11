@@ -121,7 +121,7 @@ export function JobLabelsPage({ id }: { id: string }) {
         owner: `${set.labelName} · ${set.jobNumber}`,
       }));
       const pdf = await buildJobLabelPdf(items, sheet, startAt - 1, { businessName: set.businessName, logo, renderText: canvasTextRenderer });
-      await deliverFile(new File([new Uint8Array(pdf)], `BoxTap-${set.jobNumber}-labels-${sheet}.pdf`, { type: 'application/pdf' }));
+      await deliverFile(new File([new Uint8Array(pdf)], `Baksho-${set.jobNumber}-labels-${sheet}.pdf`, { type: 'application/pdf' }));
       await db.markJobLabelsPrinted(id);
       toast(t('labels.ready'));
     } catch (e) {

@@ -8,7 +8,7 @@ async function setup(page: Page, lang: 'en' | 'bn' = 'en') {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
   if (lang === 'bn') await page.getByRole('button', { name: 'বাংলা' }).click();
-  await page.getByRole('button', { name: lang === 'bn' ? /BoxTap-এ নতুন|নতুন/ : 'New to BoxTap' }).first().click();
+  await page.getByRole('button', { name: lang === 'bn' ? /বাক্স অ্যাপে নতুন|নতুন/ : 'New to Baksho' }).first().click();
   await page.getByRole('button', { name: lang === 'bn' ? /রিমুভালিস্ট/ : /Removalist business/ }).click();
   await page.getByRole('button', { name: lang === 'bn' ? /শুরু/ : 'Start' }).first().click();
   await fillRemovalistSetup(page, lang);

@@ -21,7 +21,7 @@ function deserialize(sqlite3: Sqlite3, bytes: Uint8Array): DB {
     sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite3.capi.SQLITE_DESERIALIZE_RESIZEABLE);
   if (rc) {
     db.close();
-    throw new ImportRejectedError('not a BoxTap database');
+    throw new ImportRejectedError('not a Baksho database');
   }
   return db;
 }
@@ -87,12 +87,12 @@ export function validateImport(sqlite3: Sqlite3, bytes: Uint8Array): ValidatedIm
     db.selectValue('SELECT count(*) FROM sqlite_master');
   } catch (e) {
     if (e instanceof ImportRejectedError) throw e;
-    throw new ImportRejectedError('not a BoxTap database');
+    throw new ImportRejectedError('not a Baksho database');
   }
   try {
     const version = Number(db.selectValue('PRAGMA user_version'));
-    if (version > SCHEMA_VERSION) throw new ImportRejectedError('this backup was made by a newer BoxTap; update BoxTap first');
-    if (version < 1) throw new ImportRejectedError('not a BoxTap database');
+    if (version > SCHEMA_VERSION) throw new ImportRejectedError('this backup was made by a newer Baksho; update Baksho first');
+    if (version < 1) throw new ImportRejectedError('not a Baksho database');
     const got = schemaOf(db);
     const same = (want: string[]) => want.length === got.length && want.every((w, i) => w === got[i]);
     // v1 also existed with photos.drive_file_id inline (a build on 2026-11-25; review finding 6).

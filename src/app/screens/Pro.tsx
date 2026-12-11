@@ -55,7 +55,7 @@ export function ReportsPage() {
       const sheets = await db.excelWorkbook(ws.id, from, to, -new Date().getTimezoneOffset());
       const { buildXlsx } = await import('../../core/xlsx/xlsx');
       const stamp = new Date().toISOString().slice(0, 10);
-      await deliverFile(new File([new Uint8Array(buildXlsx(sheets))], `BoxTap-${ws.name.replace(/[^p{L}p{N}]+/gu, '-').slice(0, 40) || 'shop'}-${stamp}.xlsx`,
+      await deliverFile(new File([new Uint8Array(buildXlsx(sheets))], `Baksho-${ws.name.replace(/[^p{L}p{N}]+/gu, '-').slice(0, 40) || 'shop'}-${stamp}.xlsx`,
         { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     } catch (e) {
       if (!blocked(e)) throw e;

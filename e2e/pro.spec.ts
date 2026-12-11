@@ -7,7 +7,7 @@ const PRO = process.env.PRO_E2E === '1';
 async function newShop(page: Page) {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: /Selling stock/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'My shop' })).toBeVisible({ timeout: 15_000 });
@@ -93,7 +93,7 @@ test('Move Pass (preview): family and insurance lists download as PDFs', async (
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }); });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'My move' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Add box' }).click();
@@ -101,7 +101,7 @@ test('Move Pass (preview): family and insurance lists download as PDFs', async (
   await page.getByLabel('Add item').press('Enter');
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  for (const [btn, file] of [[/^Family box list/, 'BoxTap-family-list.pdf'], [/^Insurance list/, 'BoxTap-insurance-list.pdf']] as const) {
+  for (const [btn, file] of [[/^Family box list/, 'Baksho-family-list.pdf'], [/^Insurance list/, 'Baksho-insurance-list.pdf']] as const) {
     const dl = page.waitForEvent('download');
     await page.getByRole('button', { name: btn }).click();
     expect((await dl).suggestedFilename()).toBe(file);

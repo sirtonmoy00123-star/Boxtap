@@ -96,7 +96,7 @@ describe('.btbak file format', () => {
     await expect(collect(decryptFile(cut, code, { maxSchema: 1 }))).rejects.toBeInstanceOf(BadFileError);
   });
 
-  it('refuses a newer schema version ("Update BoxTap first", audit B6)', async () => {
+  it('refuses a newer schema version ("Update Baksho first", audit B6)', async () => {
     const code = newRecoveryCode();
     const km = await createKeyMaterial(code, FAST);
     const file = await collect(encryptFile('BTBAK2', { ...meta, schema_version: 9 }, km, chunks(bytes(10))));

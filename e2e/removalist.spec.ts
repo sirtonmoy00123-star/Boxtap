@@ -13,7 +13,7 @@ async function start(page: Page) {
   page.on('dialog', (d) => { void d.accept().catch(() => {}); });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('boxtap.installGuideSnoozedAt', String(Date.now())));
-  await page.getByRole('button', { name: 'New to BoxTap' }).click();
+  await page.getByRole('button', { name: 'New to Baksho' }).click();
 }
 
 /** First launch as a Removalist business: one screen, no recovery code, no trucks (usability items 1, 9). */
@@ -23,14 +23,14 @@ async function newRemovalist(page: Page) {
   await page.getByRole('button', { name: /Removalist business/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('heading', { name: 'Your business' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start using BoxTap' }).click();
+  await page.getByRole('button', { name: 'Start using Baksho' }).click();
   await expect(page.getByRole('alert')).toHaveText('Business name and phone are needed.');
   await page.getByLabel('Business name').fill('Fast Movers');
   await page.getByLabel('Phone').fill('0400 111 222');
   await expect(page.getByRole('button', { name: 'Australia' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/kept only on this phone/)).toBeVisible();
   await expect(page.getByTestId('recovery-code')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Start using BoxTap' }).click();
+  await page.getByRole('button', { name: 'Start using Baksho' }).click();
   await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -140,7 +140,7 @@ test('Settings: adding a Removalist list to a Home phone skips the recovery code
   await page.getByRole('button', { name: /Bangladesh/ }).click();
   await expect(page.getByRole('button', { name: 'Cubic feet (ft³)' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('recovery-code')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Start using BoxTap' }).click();
+  await page.getByRole('button', { name: 'Start using Baksho' }).click();
   await expect(page.getByRole('heading', { name: 'Jobs' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('list', { name: 'Your lists on this phone' })).toContainText('Dhaka Shifting · Removalist business');
@@ -148,7 +148,7 @@ test('Settings: adding a Removalist list to a Home phone skips the recovery code
 
 test('Home and Seller first launch are unchanged by Removalist mode', async ({ page }) => {
   await start(page);
-  await expect(page.getByRole('heading', { name: 'What will you use BoxTap for?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What will you use Baksho for?' })).toBeVisible();
   await page.getByRole('button', { name: /Selling stock/ }).click();
   await expect(page.getByLabel('Name this list')).toBeVisible();
   await expect(page.getByText(/kept only in this browser/)).toBeVisible();
@@ -208,7 +208,7 @@ test('Removalist: quick add 10 boxes, a single box and 2 furniture pieces, then 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Make PDF' }).click();
   const d = await download;
-  expect(d.suggestedFilename()).toBe('BoxTap-J-0001-labels-L7165.pdf');
+  expect(d.suggestedFilename()).toBe('Baksho-J-0001-labels-L7165.pdf');
   const { readFileSync } = await import('node:fs');
   expect(readFileSync(await d.path()).subarray(0, 5).toString()).toBe('%PDF-');
 
