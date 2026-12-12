@@ -15,6 +15,7 @@ export type Route =
   | { name: 'room'; id: string }
   | { name: 'booked' }
   | { name: 'settings' }
+  | { name: 'help' }
   | { name: 'scan' }
   | { name: 'labels' }
   | { name: 'label'; code: string }
@@ -44,6 +45,7 @@ export function parseRoute(path: string): Route {
   const rm = /^\/room\/([0-9a-f-]{36})$/i.exec(path);
   if (rm) return { name: 'room', id: rm[1]! };
   if (path === '/settings') return { name: 'settings' };
+  if (path === '/help') return { name: 'help' };
   if (path === '/low') return { name: 'low' };
   if (path === '/catalogue') return { name: 'catalogue' };
   if (path === '/reports') return { name: 'reports' };
