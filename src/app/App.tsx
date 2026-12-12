@@ -18,6 +18,7 @@ import { Home } from './screens/Home';
 import { BoxPage } from './screens/BoxPage';
 import { Bin, LabelRoute, NoDataLabel, Upgrade } from './screens/Misc';
 import { Settings } from './screens/Backup';
+import { HowToUse } from './screens/HowToUse';
 import { PrintLabels, Scan } from './screens/ScanLabels';
 import { ItemPage, LowStockPage } from './screens/Seller';
 import { CataloguePage } from './screens/Catalogue';
@@ -219,6 +220,7 @@ export function App() {
   else if (route.name === 'room') screen = <RoomPage id={route.id} />;
   else if (route.name === 'booked') screen = <BookedPage />;
   else if (route.name === 'settings') screen = <Settings />;
+  else if (route.name === 'help') screen = <HowToUse />;
   else if (route.name === 'scan') screen = <Scan />;
   else if (route.name === 'labels') screen = <PrintLabels />;
   else if (route.name === 'label') screen = <LabelRoute code={route.code} />;

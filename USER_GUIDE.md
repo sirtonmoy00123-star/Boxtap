@@ -224,11 +224,33 @@ Restoring reads the backup file a piece at a time and saves photos one by one, s
 - **Use this device instead**: shown when another phone took over the backup. If Drive has a newer copy, you can **Restore the newer copy here**, or **Replace it with this device** (type REPLACE; the newer copy is kept for 30 days).
 - **Disconnect Google Drive**: stops syncing. Your files stay in Drive; delete the folder there if you don't want them.
 
+### How to use Baksho (install to the home screen)
+
+**Settings → How to use Baksho** shows step-by-step instructions for adding Baksho to the home screen, so it opens like a normal app: from its own icon, full screen, and without internet. The steps for your phone come first. Once Baksho runs from its icon, the page just says you're all set.
+
+**iPhone or iPad (Safari)**
+1. Open Baksho's website in Safari. (On iPhone, use Safari, not Chrome.)
+2. Tap the More button (•••) at the bottom, then tap **Share**. If you see the Share button straight away, tap that.
+3. Scroll down the list and tap **Add to Home Screen**. (Not there? At the bottom of the list tap **Edit Actions** and add it.)
+4. Make sure **Open as Web App** is on, then tap **Add**. (Older iPhones don't have this switch: just tap **Add**.)
+5. Open Baksho from the new icon on your home screen.
+
+Boxes added in a Safari tab don't move to the icon by themselves: back up in Safari, then restore in the installed app. Once installed, **don't delete the Baksho icon to add it again**: on iPhone, deleting the icon also deletes the boxes saved in it. Back up first.
+
+**Android (Chrome)**
+1. Open Baksho's website in Chrome. If an **Install** button shows on the page, tap it and you're done.
+2. Tap the menu (⋮) at the top right.
+3. Tap **Add to Home screen** or **Install app**.
+4. If asked, choose **Install** (not **Create shortcut**), then tap **Install** again.
+5. Open Baksho from the new icon on your home screen or in your apps list.
+
+Other browsers, such as Samsung Internet, have a similar "Add to Home screen" or "Install" option in their menu.
+
+**Computer**: click the install icon in the address bar, or the browser menu → **Install Baksho**.
+
 ### Install Baksho on this device
 
-Shown until Baksho is installed.
-- **iPhone**: in Safari, tap Share, then **Add to Home Screen**, then **Add**, and open Baksho from the new icon. Boxes added in a Safari tab don't move to the icon by themselves: back up in Safari, then restore in the installed app.
-- **Android / computer**: tap **Install**, or use the browser menu → Install app.
+Shown in Settings until Baksho is installed. Opens the short install sheet (the same one Baksho offers before your 5th box): on iPhone the Safari steps above, on Android and computers an **Install** button when the browser offers one.
 
 ### Share lists (PDF, Home mode)
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context';
 import { navigate } from '../router';
-import { KeyRound, Printer, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleHelp, KeyRound, Printer, Trash2, TriangleAlert } from 'lucide-react';
 import { Button, Field, Group, Icon, Page, Row, inputClass } from '../ui';
 import { isValidRecoveryCode, newRecoveryCode, normaliseRecoveryCode, WrongCodeError, BadFileError, FutureVersionError } from '../../core/backup/crypto';
 import { changeRecoveryCode, checkRecoveryCode, createBackupFile, deliverFile, hasBackupKey, replaceRecoveryCode, restoreBackupFile, setUpBackupKey } from '../../core/backup/backupFile';
@@ -287,6 +287,7 @@ export function Settings() {
         <Row title={t('settings.exportCsv')} onClick={exportCsv} />
       </Group>
       <Group title={t('settings.other')}>
+        <Row title={t('help.title')} lead={<Icon as={CircleHelp} className="text-text-2" />} onClick={() => navigate('/help')} />
         {!isInstalled() && <Row title={t('install.settings')} onClick={() => setGuide(true)} />}
         <Row title={t('bin.title')} detail={t('settings.binHint')} lead={<Icon as={Trash2} className="text-text-2" />} onClick={() => navigate('/bin')} />
         <Row title={t('licence.title')} lead={<Icon as={KeyRound} className="text-text-2" />} onClick={() => showUpgrade('key')} />
